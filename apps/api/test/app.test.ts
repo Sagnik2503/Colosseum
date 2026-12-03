@@ -40,7 +40,7 @@ describe('api', () => {
   });
 
   test('POST /targets accepts a valid target', async () => {
-    const target = { name: 'prod', endpoint: 'https://example.com' };
+    const target = { endpoint: 'http://localhost:8000/chat' };
 
     const res = await fetch(`${baseUrl}/targets`, {
       method: 'POST',
@@ -52,11 +52,22 @@ describe('api', () => {
     expect(await res.json()).toEqual({ message: 'Target accepted', target });
   });
 
-  test('POST /targets rejects an invalid target', async () => {
+  test('POST /targets rejects a malformed URL', async () => {
     const res = await fetch(`${baseUrl}/targets`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: '', endpoint: 'not-a-url' }),
+      body: JSON.stringify({ endpoint: 'not-a-url' }),
+    });
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: 'Invalid target' });
+  });
+
+  test('POST /targets rejects a non-http protocol', async () => {
+    const res = await fetch(`${baseUrl}/targets`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ endpoint: 'ftp://example.com' }),
     });
 
     expect(res.status).toBe(400);

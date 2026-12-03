@@ -12,12 +12,12 @@ app.get('/health', (req: Request, res: Response) => {
   res.json({ status: 'ok' });
 });
 
-app.post("/targets", (req, res) => {
+app.post('/targets', (req, res) => {
   const result = TargetSchema.safeParse(req.body);
 
   if (!result.success) {
     return res.status(400).json({
-      error: "Invalid target",
+      error: 'Invalid target',
       details: result.error.flatten(),
     });
   }
@@ -25,7 +25,7 @@ app.post("/targets", (req, res) => {
   const target: Target = result.data;
 
   return res.status(201).json({
-    message: "Target accepted",
+    message: 'Target accepted',
     target,
   });
 });

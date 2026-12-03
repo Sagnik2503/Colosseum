@@ -35,7 +35,6 @@ Five canonical roles, label string equal to role name: `needs-triage`, `needs-in
 
 Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
-
 ## Grilling & Decision Making
 
 - Whenever a discussion involves architectural, technical, or product decisions requiring user input, **MUST invoke the `grill-with-docs` skill**.
