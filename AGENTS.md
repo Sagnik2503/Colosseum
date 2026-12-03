@@ -1,3 +1,26 @@
+## Project Context
+
+Colosseum is an AI red-teaming and evaluation platform. It lets users test AI
+applications against their defined policies and safety requirements through
+automated, adaptive adversarial attacks.
+
+The core workflow is:
+
+1. A user registers an AI target and provides its context and policies.
+2. A test-generation agent creates relevant test cases for that target.
+3. An attacker agent executes attacks and adapts based on the target's responses.
+4. An evaluator judges the responses against the provided policies and identifies
+   violations with supporting evidence.
+5. Users can observe the testing process in a live arena and review the results.
+
+The goal is to make AI evaluation observable, repeatable, and evidence-based.
+Colosseum should support different AI applications rather than being tied to
+one specific model or provider.
+
+When implementing features, preserve the separation between test generation,
+attack execution, evaluation, and orchestration. Build incrementally and avoid
+adding infrastructure or complexity before it is needed.
+
 ## Agent skills
 
 ### Issue tracker
