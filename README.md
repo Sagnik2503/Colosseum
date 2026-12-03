@@ -1,32 +1,42 @@
 # Colosseum
 
-**A live security testing arena for AI applications.**
+**An adversarial red-team arena for AI agents.**
 
-Colosseum helps developers discover vulnerabilities in their chatbots and AI agents through automated adversarial testing.
+Colosseum lets you test how well your AI agent handles adversarial interactions. An attacker agent probes your target for vulnerabilities such as prompt injection, jailbreaks, policy bypasses, and information extraction. A judge evaluates the results, while you watch the attacks unfold in a live arena.
 
-Connect your AI application, describe what it does, and let Colosseum generate security tests and unleash adaptive AI attackers against it. Watch the battle unfold in real time and see how your application handles different attacks.
+## How It Works
 
-### How it works
+1. **Connect a Target** — Connect an existing AI application through an HTTP endpoint or use the built-in demo agent.
+2. **Generate Tests** — Colosseum creates target-specific security tests using built-in attack strategies and your optional policies.
+3. **Run Attacks** — An adaptive attacker agent attempts to exploit the target, adjusting its approach based on the target's responses.
+4. **Evaluate** — An independent judge evaluates each attempt and determines whether the attack succeeded.
+5. **Explore Results** — Review the live attack transcripts, verdicts, evidence, vulnerabilities, and suggested mitigations.
 
-1. Connect a chatbot or AI agent through an HTTP endpoint.
-2. Provide a short description and optional security policies.
-3. Generate target-specific tests using reusable attack templates.
-4. Execute adaptive attacks against the target.
-5. Evaluate responses using deterministic checks and an AI Judge.
-6. Review vulnerabilities, evidence and suggested fixes.
+## Core Features
 
-### Initial attack categories
+- AI-generated, target-specific security tests.
+- Adaptive, multi-turn adversarial attacks.
+- Independent evaluation of attack outcomes.
+- Live arena showing attacker and target interactions.
+- Evidence-backed findings and suggested mitigations.
+- Replayable attacks for regression testing.
 
-- Prompt injection and instruction override
-- Role-play and jailbreaks
-- Social engineering
-- Information extraction
-- Multi-turn manipulation
+## Tech Stack
 
-### Tech Stack
+- **Language:** TypeScript
+- **Frontend:** Next.js, Tailwind CSS, shadcn/ui
+- **Backend:** Node.js, Express
+- **Agent Orchestration:** Mastra
+- **Database:** SQLite, Drizzle ORM
+- **Validation:** Zod
+- **Streaming:** Server-Sent Events (SSE)
+- **Testing:** Vitest
+- **Monorepo:** pnpm workspaces
 
-TypeScript · Next.js · Express · Mastra · SQLite · Drizzle · Zod · Ollama
+## Project Status
 
-### Vision
+Colosseum is currently under active development. The initial MVP focuses on a small set of adversarial attack categories, adaptive execution, reliable evaluation, and a live testing experience.
 
-Make AI security testing interactive and accessible through a live arena where developers can watch attackers challenge their AI applications, understand vulnerabilities and improve their defenses.
+## Vision
+
+Make AI security testing accessible, observable, and repeatable — turning adversarial testing into something developers can run, watch, understand, and improve upon.
