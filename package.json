@@ -7,7 +7,8 @@
   "scripts": {
     "lint": "eslint .",
     "format": "prettier . --write",
-    "format:check": "prettier . --check"
+    "format:check": "prettier . --check",
+    "opencode": "opencode --auto"
   },
   "keywords": [],
   "author": "",
