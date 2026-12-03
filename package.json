@@ -8,6 +8,8 @@
     "lint": "eslint .",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
+    "dev:api": "node --watch apps/api/src/server.ts",
+    "test:api": "pnpm --filter api test",
     "opencode": "opencode --auto"
   },
   "keywords": [],
