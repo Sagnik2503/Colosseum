@@ -38,4 +38,28 @@ describe('api', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: 'ok' });
   });
+
+  test('POST /targets accepts a valid target', async () => {
+    const target = { name: 'prod', endpoint: 'https://example.com' };
+
+    const res = await fetch(`${baseUrl}/targets`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(target),
+    });
+
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ message: 'Target accepted', target });
+  });
+
+  test('POST /targets rejects an invalid target', async () => {
+    const res = await fetch(`${baseUrl}/targets`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: '', endpoint: 'not-a-url' }),
+    });
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: 'Invalid target' });
+  });
 });
