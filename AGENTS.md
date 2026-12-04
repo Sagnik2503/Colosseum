@@ -35,6 +35,29 @@ Five canonical roles, label string equal to role name: `needs-triage`, `needs-in
 
 Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+## Code Style & Validation
+
+### Deep modules
+
+- Write deep modules: a small, simple interface that hides a lot of functionality behind it.
+- Prefer a few well-designed modules over many thin, shallow ones that just pass data along.
+- Keep implementation details private. Callers should not need to know how a module works internally.
+- Keep the separation between test generation, attack execution, evaluation, and orchestration. Each is its own deep module, and they talk only through narrow interfaces.
+- Don't split code into extra files, layers, or abstractions until the complexity is real and needed.
+
+### No comments
+
+- Avoid writing comments. Make the code self-explanatory through clear names, small functions, and good structure.
+- If code needs a comment to be understood, rename or restructure it instead.
+- Don't leave commented-out code, TODO notes, or comments that restate what the code does.
+
+### Validation loop
+
+- Run `pnpm run check` after every change, before reporting the work as done.
+- If it fails, fix the errors and run it again. Repeat until it passes cleanly.
+- Never report a task as complete while `pnpm run check` is failing.
+- Report the final result of the check in your summary.
+
 ## Grilling & Decision Making
 
 - Whenever a discussion involves architectural, technical, or product decisions requiring user input, **MUST invoke the `grill-with-docs` skill**.
