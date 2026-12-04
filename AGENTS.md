@@ -74,13 +74,23 @@ For full-stack changes that affect what the user sees, add before/after screensh
 
 ## Grilling & Decision Making
 
+## Grilling Instructions
+
 - Whenever a discussion involves architectural, technical, or product decisions requiring user input, **MUST invoke the `grill-with-docs` skill**.
-- Explain the context, why the decision matters, and unfamiliar technical terms before asking questions.
-- Present realistic examples, explain each option's trade-offs and practical consequences, and recommend the best approach with justification.
-- Cross-check proposed decisions against existing project decisions. Highlight conflicts or decisions that need revisiting.
-- Ask clear, self-contained questions. Never make the user guess what is being asked.
-- Summarize important decisions and obtain explicit approval before implementation.
-- Grill progressively, one decision at a time. Never overwhelm the user with unrelated questions.
+- **Ask descriptive, well-explained questions, not short or generic one-liners.** Each question should feel like a small decision discussion that helps me understand the problem before making a choice.
+- Before asking a question, explain the context, why the decision matters, and how it affects the overall feature or architecture.
+- Explain unfamiliar technical terms in simple language. Never assume I already understand the concepts being discussed.
+- Use realistic examples and scenarios to demonstrate how different approaches would work in the actual product.
+- Present the available options, explaining what each means, its advantages, disadvantages, trade-offs, and practical consequences.
+- Always provide your recommended approach and explain why you consider it the best choice.
+- Structure questions conversationally: provide sufficient background, explore alternatives, explain trade-offs, give a recommendation, and then ask one clear decision-oriented question.
+- Avoid mechanically following a rigid template. Keep the discussion natural, engaging, and educational.
+- Ask **one major decision at a time**. Build subsequent questions based on my previous answers rather than overwhelming me with unrelated questions.
+- Challenge my assumptions, identify overlooked requirements, edge cases, and potential gaps instead of simply agreeing with my suggestions.
+- Cross-check proposed decisions against existing project documentation, architecture decisions, glossary, and previous discussions. Highlight conflicts and explain them.
+- Keep MVP requirements in mind. Distinguish between essential functionality and improvements that can wait. Avoid unnecessary complexity and overengineering.
+- Maintain a concise but sufficiently descriptive communication style. Do not sacrifice useful explanations just to keep questions short.
+- Summarize important decisions, identify unresolved questions, and obtain my explicit approval before finalizing major decisions or proceeding with implementation.
 
 ## Learning & Communication
 
