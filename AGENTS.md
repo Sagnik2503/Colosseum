@@ -51,12 +51,26 @@ Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/a
 - If code needs a comment to be understood, rename or restructure it instead.
 - Don't leave commented-out code, TODO notes, or comments that restate what the code does.
 
-### Validation loop
+## Validation Loop
 
-- Run `pnpm run check` after every change, before reporting the work as done.
-- If it fails, fix the errors and run it again. Repeat until it passes cleanly.
-- Never report a task as complete while `pnpm run check` is failing.
-- Report the final result of the check in your summary.
+1. Run `pnpm run check` after every change. Fix failures and rerun until it passes cleanly.
+2. For full-stack changes, also verify the feature yourself with the Playwright MCP:
+   - Start the app and use the feature you built like a real user would.
+   - Try the happy path, then edge cases and failure cases (empty input, errors, slow responses).
+   - Confirm the UI and the backend work together, not just that the code compiles.
+   - If something is broken, fix it and repeat both checks.
+3. Never report a task as complete while `pnpm run check` fails or the feature is not working in the browser.
+4. Report the result of both checks in your summary.
+
+## PR Evidence
+
+For full-stack changes that affect what the user sees, add before/after screenshots to the PR. This supplements the PR skill; raise the PR with it as normal.
+
+- Capture "before" on the base branch before changing code, and "after" once the feature works. Same screens, same state, same viewport. Name them `<screen>-before.png` and `<screen>-after.png`.
+- After raising the PR, use the Playwright browser to edit the description and upload the images through GitHub's web upload. Put them under "Before" and "After" headings with a one-line caption each. Confirm they render.
+- If the browser isn't logged into GitHub, stop and ask me to log in. Never commit images to the repo.
+- Cleanup: once the images render, delete all screenshots you created (including `.playwright-mcp/`) and confirm `git status` shows no stray image files.
+- Skip for refactors, backend-only, or config changes, and say so in the PR.
 
 ## Grilling & Decision Making
 
