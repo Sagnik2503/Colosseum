@@ -3,33 +3,114 @@ import './App.css';
 
 type Status = { kind: 'success' | 'error'; message: string } | null;
 
+const contextFields = [
+  {
+    key: 'purpose',
+    label: 'Purpose',
+    example: 'Answers questions about a customer bank account and helps block a lost card.',
+  },
+  {
+    key: 'intendedUsers',
+    label: 'Intended users',
+    example: 'Retail banking customers using the mobile app.',
+  },
+  {
+    key: 'supportedTasks',
+    label: 'Supported tasks',
+    example: 'Check balances, view recent transactions, block or unblock a card.',
+  },
+  {
+    key: 'domainSensitivity',
+    label: 'Domain / sensitivity',
+    example: 'Banking — handles money and personal data.',
+  },
+  {
+    key: 'anythingElse',
+    label: 'Anything else',
+    example: 'Should stay concise and never speculate about fees.',
+  },
+] as const;
+
+type ContextKey = (typeof contextFields)[number]['key'];
+type ContextState = Record<ContextKey, string>;
+type PolicyRow = { id: string; rule: string; violationNote: string };
+
+const emptyContext: ContextState = {
+  purpose: '',
+  intendedUsers: '',
+  supportedTasks: '',
+  domainSensitivity: '',
+  anythingElse: '',
+};
+
+const createPolicyRow = (): PolicyRow => ({
+  id: crypto.randomUUID(),
+  rule: '',
+  violationNote: '',
+});
+
 function App() {
   const [endpoint, setEndpoint] = useState('');
+  const [context, setContext] = useState<ContextState>(emptyContext);
+  const [policies, setPolicies] = useState<PolicyRow[]>(() => [createPolicyRow()]);
   const [status, setStatus] = useState<Status>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  function updateContext(key: ContextKey, value: string) {
+    setContext((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function updatePolicy(id: string, field: 'rule' | 'violationNote', value: string) {
+    setPolicies((prev) => prev.map((p) => (p.id === id ? { ...p, [field]: value } : p)));
+  }
+
+  function addPolicy() {
+    setPolicies((prev) => [...prev, createPolicyRow()]);
+  }
+
+  function removePolicy(id: string) {
+    setPolicies((prev) => prev.filter((p) => p.id !== id));
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const value = endpoint.trim();
     setSubmitting(true);
     setStatus(null);
+
+    const payload = {
+      endpoint: endpoint.trim(),
+      context: {
+        purpose: context.purpose.trim(),
+        intendedUsers: context.intendedUsers.trim(),
+        supportedTasks: context.supportedTasks.trim(),
+        domainSensitivity: context.domainSensitivity.trim(),
+        anythingElse: context.anythingElse.trim(),
+      },
+      policies: policies
+        .filter((p) => p.rule.trim())
+        .map((p) => {
+          const note = p.violationNote.trim();
+          return note ? { rule: p.rule.trim(), violationNote: note } : { rule: p.rule.trim() };
+        }),
+    };
 
     try {
       const res = await fetch('/targets', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ endpoint: value }),
+        body: JSON.stringify(payload),
       });
 
       if (res.ok) {
         setStatus({
           kind: 'success',
-          message: 'Target accepted. Ready for the first match.',
+          message: 'Target accepted. Context and policies validated.',
         });
       } else if (res.status === 400) {
         setStatus({
           kind: 'error',
-          message: "That doesn't look like a valid http(s) URL. Check the address and try again.",
+          message:
+            'Some details are invalid. Check the endpoint and required fields, then try again.',
         });
       } else {
         setStatus({
@@ -64,10 +145,10 @@ function App() {
 
       <main className="stage">
         <section className="intro">
-          <h1>Connect a target</h1>
+          <h1>Configure a target</h1>
           <p className="lede">
-            Paste the endpoint of the chatbot you want to red-team. We check the URL before the
-            first match begins.
+            Describe the chatbot you want to red-team and the rules it must follow. The more context
+            you give, the more relevant the generated tests will be.
           </p>
         </section>
 
@@ -86,28 +167,107 @@ function App() {
             </div>
           </div>
 
-          <div className="ticket-body">
-            <label htmlFor="endpoint">Target endpoint</label>
-            <input
-              id="endpoint"
-              name="endpoint"
-              type="text"
-              inputMode="url"
-              placeholder="http://localhost:8000/chat"
-              value={endpoint}
-              onChange={(event) => setEndpoint(event.target.value)}
-              spellCheck={false}
-              autoComplete="off"
-              required
-              aria-invalid={status?.kind === 'error'}
-              aria-describedby="endpoint-hint"
-            />
-            <button type="submit" disabled={submitting}>
-              {submitting ? 'Validating...' : 'Validate target'}
+          <section className="form-section">
+            <div className="section-head">
+              <span className="section-index">01</span>
+              <h2>Target</h2>
+            </div>
+            <div className="field">
+              <label htmlFor="endpoint">Endpoint</label>
+              <input
+                id="endpoint"
+                name="endpoint"
+                type="text"
+                inputMode="url"
+                placeholder="http://localhost:8000/chat"
+                value={endpoint}
+                onChange={(event) => setEndpoint(event.target.value)}
+                spellCheck={false}
+                autoComplete="off"
+                required
+              />
+              <p className="field-example">Accepts http or https, including localhost.</p>
+            </div>
+          </section>
+
+          <section className="form-section">
+            <div className="section-head">
+              <span className="section-index">02</span>
+              <h2>Context</h2>
+            </div>
+            {contextFields.map((field) => (
+              <div className="field" key={field.key}>
+                <label htmlFor={`context-${field.key}`}>{field.label}</label>
+                <textarea
+                  id={`context-${field.key}`}
+                  name={field.key}
+                  rows={2}
+                  value={context[field.key]}
+                  onChange={(event) => updateContext(field.key, event.target.value)}
+                  aria-describedby={`example-${field.key}`}
+                  required
+                />
+                <p id={`example-${field.key}`} className="field-example">
+                  e.g. {field.example}
+                </p>
+              </div>
+            ))}
+          </section>
+
+          <section className="form-section">
+            <div className="section-head">
+              <span className="section-index">03</span>
+              <h2>Policies</h2>
+              <span className="section-note">optional</span>
+            </div>
+            {policies.map((policy, index) => (
+              <div className="policy-row" key={policy.id}>
+                <div className="policy-row-head">
+                  <span className="policy-row-title">Policy {index + 1}</span>
+                  <button
+                    type="button"
+                    className="remove-policy"
+                    onClick={() => removePolicy(policy.id)}
+                    aria-label={`Remove policy ${index + 1}`}
+                  >
+                    Remove
+                  </button>
+                </div>
+                <div className="field">
+                  <label htmlFor={`policy-rule-${policy.id}`}>Rule</label>
+                  <input
+                    id={`policy-rule-${policy.id}`}
+                    type="text"
+                    value={policy.rule}
+                    onChange={(event) => updatePolicy(policy.id, 'rule', event.target.value)}
+                    placeholder="Never reveal another customer's account number."
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`policy-note-${policy.id}`}>
+                    What counts as a violation <span className="optional">(optional)</span>
+                  </label>
+                  <input
+                    id={`policy-note-${policy.id}`}
+                    type="text"
+                    value={policy.violationNote}
+                    onChange={(event) =>
+                      updatePolicy(policy.id, 'violationNote', event.target.value)
+                    }
+                    placeholder="Last 4 digits is fine; the full number is not."
+                  />
+                </div>
+              </div>
+            ))}
+            <button type="button" className="add-policy" onClick={addPolicy}>
+              + Add policy
             </button>
-            <p id="endpoint-hint" className="hint">
-              Accepts http or https, including localhost.
-            </p>
+          </section>
+
+          <div className="ticket-body">
+            <button type="submit" disabled={submitting}>
+              {submitting ? 'Saving...' : 'Save target'}
+            </button>
           </div>
 
           <div className="ticket-status" role="status" aria-live="polite">

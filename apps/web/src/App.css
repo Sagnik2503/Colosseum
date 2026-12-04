@@ -148,16 +148,56 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 28px 24px;
+  padding: 24px;
 }
 
-.ticket-body label {
+.form-section {
+  padding: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.section-index {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--brass);
+}
+
+.section-head h2 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.section-note {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--sand-dim);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.field label {
   font-size: 14px;
   font-weight: 500;
   color: var(--sand);
 }
 
-.ticket-body input {
+.field input,
+.field textarea {
   width: 100%;
   padding: 13px 14px;
   font-family: var(--mono);
@@ -170,21 +210,99 @@
   transition: border-color 160ms ease;
 }
 
-.ticket-body input::placeholder {
+.field textarea {
+  resize: vertical;
+  min-height: 76px;
+  line-height: 1.5;
+}
+
+.field input::placeholder,
+.field textarea::placeholder {
   color: #6f675c;
 }
 
-.ticket-body input:focus {
+.field input:focus,
+.field textarea:focus {
   border-color: var(--brass);
 }
 
-.ticket-body input:focus-visible {
+.field input:focus-visible,
+.field textarea:focus-visible {
   outline: 2px solid var(--brass);
   outline-offset: 2px;
 }
 
-.ticket-body input[aria-invalid='true'] {
-  border-color: var(--attacker);
+.field-example {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--sand-dim);
+}
+
+.policy-row {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--ground);
+}
+
+.policy-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.policy-row-title {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--sand-dim);
+}
+
+.remove-policy {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--attacker);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.remove-policy:hover {
+  text-decoration: underline;
+}
+
+.policy-row .field {
+  margin-top: 12px;
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--sand-dim);
+}
+
+.add-policy {
+  width: 100%;
+  margin-top: 18px;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--sand);
+  background: transparent;
+  border: 1px dashed var(--line);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: border-color 160ms ease;
+}
+
+.add-policy:hover {
+  border-color: var(--brass);
+}
+
+.add-policy:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
 }
 
 .ticket-body button {
@@ -297,6 +415,7 @@
   }
 
   .ticket-body,
+  .form-section,
   .ticket-head {
     padding-left: 18px;
     padding-right: 18px;
