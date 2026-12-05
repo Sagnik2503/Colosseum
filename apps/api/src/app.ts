@@ -1,31 +1,51 @@
 import express, { type Express, type Request, type Response } from 'express';
-import { TargetSchema, type Target } from 'contracts';
-export const app: Express = express();
+import { TargetSchema } from 'contracts';
+import type { TargetStore } from 'db';
 
-app.use(express.json());
+export function createApp(store: TargetStore): Express {
+  const app = express();
 
-app.get('/', (req: Request, res: Response) => {
-  res.send('hello world');
-});
-
-app.get('/health', (req: Request, res: Response) => {
-  res.json({ status: 'ok' });
-});
-
-app.post('/targets', (req, res) => {
-  const result = TargetSchema.safeParse(req.body);
-
-  if (!result.success) {
-    return res.status(400).json({
-      error: 'Invalid target',
-      details: result.error.flatten(),
+  if (process.env.NODE_ENV !== 'test') {
+    app.use((req: Request, res: Response, next) => {
+      const startedAt = Date.now();
+      res.on('finish', () => {
+        console.log(
+          `${req.method} ${req.originalUrl} ${res.statusCode} ${Date.now() - startedAt}ms`,
+        );
+      });
+      next();
     });
   }
 
-  const target: Target = result.data;
+  app.use(express.json());
 
-  return res.status(201).json({
-    message: 'Target accepted',
-    target,
+  app.get('/', (req: Request, res: Response) => {
+    res.send('hello world');
   });
-});
+
+  app.get('/health', (req: Request, res: Response) => {
+    res.json({ status: 'ok' });
+  });
+
+  app.get('/targets', (req: Request, res: Response) => {
+    res.json({ targets: store.listTargets() });
+  });
+
+  app.post('/targets', (req: Request, res: Response) => {
+    const result = TargetSchema.safeParse(req.body);
+
+    if (!result.success) {
+      return res.status(400).json({
+        error: 'Invalid target',
+        issues: result.error.issues.map((issue) => ({
+          path: issue.path.join('.'),
+          message: issue.message,
+        })),
+      });
+    }
+
+    return res.status(201).json({ target: store.createTarget(result.data) });
+  });
+
+  return app;
+}

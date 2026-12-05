@@ -8,6 +8,9 @@ dist/
 # Environment variables
 .env
 
+# Local database
+data/
+
 # Logs & OS files
 *.log
 .DS_Store

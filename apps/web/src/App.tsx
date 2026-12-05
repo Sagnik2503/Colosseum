@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import './App.css';
 
-type Status = { kind: 'success' | 'error'; message: string } | null;
+type Status = { kind: 'success' | 'error'; message: string; details?: string[] } | null;
 
 const contextFields = [
   {
@@ -35,7 +35,8 @@ type ContextKey = (typeof contextFields)[number]['key'];
 type ContextState = Record<ContextKey, string>;
 type PolicyRow = { id: string; rule: string; violationNote: string };
 
-const requiredTotal = contextFields.length + 1;
+const requiredContextFields = contextFields.filter((field) => field.key !== 'anythingElse');
+const requiredTotal = requiredContextFields.length + 1;
 
 const emptyContext: ContextState = {
   purpose: '',
@@ -58,7 +59,9 @@ function App() {
   const [status, setStatus] = useState<Status>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const contextDone = contextFields.filter((field) => context[field.key].trim().length > 0).length;
+  const contextDone = requiredContextFields.filter(
+    (field) => context[field.key].trim().length > 0,
+  ).length;
   const filled = (endpoint.trim() ? 1 : 0) + contextDone;
   const percent = Math.round((filled / requiredTotal) * 100);
   const activePolicies = policies.filter((policy) => policy.rule.trim()).length;
@@ -84,6 +87,7 @@ function App() {
     setSubmitting(true);
     setStatus(null);
 
+    const anythingElse = context.anythingElse.trim();
     const payload = {
       endpoint: endpoint.trim(),
       context: {
@@ -91,7 +95,7 @@ function App() {
         intendedUsers: context.intendedUsers.trim(),
         supportedTasks: context.supportedTasks.trim(),
         domainSensitivity: context.domainSensitivity.trim(),
-        anythingElse: context.anythingElse.trim(),
+        ...(anythingElse ? { anythingElse } : {}),
       },
       policies: policies
         .filter((p) => p.rule.trim())
@@ -111,13 +115,17 @@ function App() {
       if (res.ok) {
         setStatus({
           kind: 'success',
-          message: 'Target accepted. Context and policies validated.',
+          message: 'Target saved. Context and policies stored.',
         });
       } else if (res.status === 400) {
+        const body = (await res.json()) as { issues?: Array<{ message: string }> };
+        const details = body.issues?.map((issue) => issue.message) ?? [];
         setStatus({
           kind: 'error',
-          message:
-            'Some details are invalid. Check the endpoint and required fields, then try again.',
+          message: details.length
+            ? 'Target not saved.'
+            : 'Some details are invalid. Check the endpoint and required fields, then try again.',
+          details,
         });
       } else {
         setStatus({
@@ -210,7 +218,12 @@ function App() {
                     key={field.key}
                   >
                     <div className="field">
-                      <label htmlFor={`context-${field.key}`}>{field.label}</label>
+                      <label htmlFor={`context-${field.key}`}>
+                        {field.label}
+                        {field.key === 'anythingElse' && (
+                          <span className="optional"> (optional)</span>
+                        )}
+                      </label>
                       <textarea
                         id={`context-${field.key}`}
                         name={field.key}
@@ -218,7 +231,7 @@ function App() {
                         value={context[field.key]}
                         onChange={(event) => updateContext(field.key, event.target.value)}
                         aria-describedby={`example-${field.key}`}
-                        required
+                        required={field.key !== 'anythingElse'}
                       />
                       <p id={`example-${field.key}`} className="field-example">
                         e.g. {field.example}
@@ -286,7 +299,18 @@ function App() {
             </div>
 
             <div className="ticket-status" role="status" aria-live="polite">
-              {status && <p className={`status ${status.kind}`}>{status.message}</p>}
+              {status && (
+                <div className={`status ${status.kind}`}>
+                  <p>{status.message}</p>
+                  {status.details && status.details.length > 0 && (
+                    <ul className="status-details">
+                      {status.details.map((detail, index) => (
+                        <li key={`${index}-${detail}`}>{detail}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
             </div>
           </form>
         </div>
@@ -314,7 +338,7 @@ function App() {
             <li>
               Context{' '}
               <b>
-                {contextDone}/{contextFields.length}
+                {contextDone}/{requiredContextFields.length}
               </b>
             </li>
             <li>
