@@ -5,6 +5,18 @@ import type { TargetStore } from 'db';
 export function createApp(store: TargetStore): Express {
   const app = express();
 
+  if (process.env.NODE_ENV !== 'test') {
+    app.use((req: Request, res: Response, next) => {
+      const startedAt = Date.now();
+      res.on('finish', () => {
+        console.log(
+          `${req.method} ${req.originalUrl} ${res.statusCode} ${Date.now() - startedAt}ms`,
+        );
+      });
+      next();
+    });
+  }
+
   app.use(express.json());
 
   app.get('/', (req: Request, res: Response) => {
@@ -25,7 +37,10 @@ export function createApp(store: TargetStore): Express {
     if (!result.success) {
       return res.status(400).json({
         error: 'Invalid target',
-        details: result.error.flatten(),
+        issues: result.error.issues.map((issue) => ({
+          path: issue.path.join('.'),
+          message: issue.message,
+        })),
       });
     }
 

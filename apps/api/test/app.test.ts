@@ -191,4 +191,34 @@ describe('api', () => {
 
     expect((await listTargets()).length).toBe(before);
   });
+
+  test('invalid targets report field-specific messages', async () => {
+    const cases = [
+      {
+        body: { ...validTarget, endpoint: 'not-a-url' },
+        issue: { path: 'endpoint', message: 'Endpoint must be a valid http(s) URL' },
+      },
+      {
+        body: { ...validTarget, context: { ...validContext, purpose: '   ' } },
+        issue: { path: 'context.purpose', message: 'Purpose is required' },
+      },
+      {
+        body: {
+          ...validTarget,
+          policies: Array.from({ length: 26 }, (_, index) => ({ rule: `Rule ${index}` })),
+        },
+        issue: { path: 'policies', message: 'At most 25 policies are allowed' },
+      },
+    ];
+
+    for (const { body, issue } of cases) {
+      const res = await postTarget(body);
+
+      expect(res.status).toBe(400);
+      const json = (await res.json()) as {
+        issues: Array<{ path: string; message: string }>;
+      };
+      expect(json.issues).toContainEqual(issue);
+    }
+  });
 });

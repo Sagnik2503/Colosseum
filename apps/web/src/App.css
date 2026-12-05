@@ -459,6 +459,15 @@
   color: var(--attacker);
 }
 
+.status-details {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.status-details li + li {
+  margin-top: 4px;
+}
+
 @keyframes rise {
   from {
     opacity: 0;

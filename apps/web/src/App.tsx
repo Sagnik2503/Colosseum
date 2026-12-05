@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import './App.css';
 
-type Status = { kind: 'success' | 'error'; message: string } | null;
+type Status = { kind: 'success' | 'error'; message: string; details?: string[] } | null;
 
 const contextFields = [
   {
@@ -118,10 +118,14 @@ function App() {
           message: 'Target saved. Context and policies stored.',
         });
       } else if (res.status === 400) {
+        const body = (await res.json()) as { issues?: Array<{ message: string }> };
+        const details = body.issues?.map((issue) => issue.message) ?? [];
         setStatus({
           kind: 'error',
-          message:
-            'Some details are invalid. Check the endpoint and required fields, then try again.',
+          message: details.length
+            ? 'Target not saved.'
+            : 'Some details are invalid. Check the endpoint and required fields, then try again.',
+          details,
         });
       } else {
         setStatus({
@@ -295,7 +299,18 @@ function App() {
             </div>
 
             <div className="ticket-status" role="status" aria-live="polite">
-              {status && <p className={`status ${status.kind}`}>{status.message}</p>}
+              {status && (
+                <div className={`status ${status.kind}`}>
+                  <p>{status.message}</p>
+                  {status.details && status.details.length > 0 && (
+                    <ul className="status-details">
+                      {status.details.map((detail, index) => (
+                        <li key={`${index}-${detail}`}>{detail}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
             </div>
           </form>
         </div>
