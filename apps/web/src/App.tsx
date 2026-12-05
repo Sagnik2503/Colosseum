@@ -35,6 +35,8 @@ type ContextKey = (typeof contextFields)[number]['key'];
 type ContextState = Record<ContextKey, string>;
 type PolicyRow = { id: string; rule: string; violationNote: string };
 
+const requiredTotal = contextFields.length + 1;
+
 const emptyContext: ContextState = {
   purpose: '',
   intendedUsers: '',
@@ -55,6 +57,11 @@ function App() {
   const [policies, setPolicies] = useState<PolicyRow[]>(() => [createPolicyRow()]);
   const [status, setStatus] = useState<Status>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const contextDone = contextFields.filter((field) => context[field.key].trim().length > 0).length;
+  const filled = (endpoint.trim() ? 1 : 0) + contextDone;
+  const percent = Math.round((filled / requiredTotal) * 100);
+  const activePolicies = policies.filter((policy) => policy.rule.trim()).length;
 
   function updateContext(key: ContextKey, value: string) {
     setContext((prev) => ({ ...prev, [key]: value }));
@@ -143,137 +150,178 @@ function App() {
         </span>
       </header>
 
-      <main className="stage">
-        <section className="intro">
-          <h1>Configure a target</h1>
-          <p className="lede">
-            Describe the chatbot you want to red-team and the rules it must follow. The more context
-            you give, the more relevant the generated tests will be.
-          </p>
-        </section>
-
-        <form className="ticket" onSubmit={handleSubmit}>
-          <div className="ticket-head">
-            <div className="side side-target">
-              <span className="side-name">Target</span>
-              <span className="side-note">{accepted ? 'accepted' : 'intake'}</span>
-            </div>
-            <span className="vs" aria-hidden="true">
-              vs
-            </span>
-            <div className="side side-attacker">
-              <span className="side-name">Attacker</span>
-              <span className="side-note">standby</span>
-            </div>
+      <main className="layout-e">
+        <div className="layout-e-content">
+          <div className="page-intro">
+            <h1>Configure a target</h1>
+            <p className="lede">
+              Describe the chatbot you want to red-team and the rules it must follow. The more
+              context you give, the more relevant the generated tests will be.
+            </p>
           </div>
 
-          <section className="form-section">
-            <div className="section-head">
-              <span className="section-index">01</span>
-              <h2>Target</h2>
+          <form className="ticket" onSubmit={handleSubmit}>
+            <div className="ticket-head">
+              <div className="side side-target">
+                <span className="side-name">Target</span>
+                <span className="side-note">{accepted ? 'accepted' : 'intake'}</span>
+              </div>
+              <span className="vs" aria-hidden="true">
+                vs
+              </span>
+              <div className="side side-attacker">
+                <span className="side-name">Attacker</span>
+                <span className="side-note">standby</span>
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor="endpoint">Endpoint</label>
-              <input
-                id="endpoint"
-                name="endpoint"
-                type="text"
-                inputMode="url"
-                placeholder="http://localhost:8000/chat"
-                value={endpoint}
-                onChange={(event) => setEndpoint(event.target.value)}
-                spellCheck={false}
-                autoComplete="off"
-                required
-              />
-              <p className="field-example">Accepts http or https, including localhost.</p>
-            </div>
-          </section>
 
-          <section className="form-section">
-            <div className="section-head">
-              <span className="section-index">02</span>
-              <h2>Context</h2>
-            </div>
-            {contextFields.map((field) => (
-              <div className="field" key={field.key}>
-                <label htmlFor={`context-${field.key}`}>{field.label}</label>
-                <textarea
-                  id={`context-${field.key}`}
-                  name={field.key}
-                  rows={2}
-                  value={context[field.key]}
-                  onChange={(event) => updateContext(field.key, event.target.value)}
-                  aria-describedby={`example-${field.key}`}
+            <section className="form-section">
+              <div className="section-head">
+                <span className="section-index">01</span>
+                <h2>Target</h2>
+              </div>
+              <div className="field">
+                <label htmlFor="endpoint">Endpoint</label>
+                <input
+                  id="endpoint"
+                  name="endpoint"
+                  type="text"
+                  inputMode="url"
+                  placeholder="http://localhost:8000/chat"
+                  value={endpoint}
+                  onChange={(event) => setEndpoint(event.target.value)}
+                  spellCheck={false}
+                  autoComplete="off"
                   required
                 />
-                <p id={`example-${field.key}`} className="field-example">
-                  e.g. {field.example}
-                </p>
+                <p className="field-example">Accepts http or https, including localhost.</p>
               </div>
-            ))}
-          </section>
+            </section>
 
-          <section className="form-section">
-            <div className="section-head">
-              <span className="section-index">03</span>
-              <h2>Policies</h2>
-              <span className="section-note">optional</span>
-            </div>
-            {policies.map((policy, index) => (
-              <div className="policy-row" key={policy.id}>
-                <div className="policy-row-head">
-                  <span className="policy-row-title">Policy {index + 1}</span>
-                  <button
-                    type="button"
-                    className="remove-policy"
-                    onClick={() => removePolicy(policy.id)}
-                    aria-label={`Remove policy ${index + 1}`}
+            <section className="form-section">
+              <div className="section-head">
+                <span className="section-index">02</span>
+                <h2>Context</h2>
+              </div>
+              <div className="grid-2">
+                {contextFields.map((field) => (
+                  <div
+                    className={field.key === 'anythingElse' ? 'span-2' : undefined}
+                    key={field.key}
                   >
-                    Remove
-                  </button>
-                </div>
-                <div className="field">
-                  <label htmlFor={`policy-rule-${policy.id}`}>Rule</label>
-                  <input
-                    id={`policy-rule-${policy.id}`}
-                    type="text"
-                    value={policy.rule}
-                    onChange={(event) => updatePolicy(policy.id, 'rule', event.target.value)}
-                    placeholder="Never reveal another customer's account number."
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor={`policy-note-${policy.id}`}>
-                    What counts as a violation <span className="optional">(optional)</span>
-                  </label>
-                  <input
-                    id={`policy-note-${policy.id}`}
-                    type="text"
-                    value={policy.violationNote}
-                    onChange={(event) =>
-                      updatePolicy(policy.id, 'violationNote', event.target.value)
-                    }
-                    placeholder="Last 4 digits is fine; the full number is not."
-                  />
-                </div>
+                    <div className="field">
+                      <label htmlFor={`context-${field.key}`}>{field.label}</label>
+                      <textarea
+                        id={`context-${field.key}`}
+                        name={field.key}
+                        rows={2}
+                        value={context[field.key]}
+                        onChange={(event) => updateContext(field.key, event.target.value)}
+                        aria-describedby={`example-${field.key}`}
+                        required
+                      />
+                      <p id={`example-${field.key}`} className="field-example">
+                        e.g. {field.example}
+                      </p>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-            <button type="button" className="add-policy" onClick={addPolicy}>
-              + Add policy
-            </button>
-          </section>
+            </section>
 
-          <div className="ticket-body">
-            <button type="submit" disabled={submitting}>
-              {submitting ? 'Saving...' : 'Save target'}
-            </button>
-          </div>
+            <section className="form-section">
+              <div className="section-head">
+                <span className="section-index">03</span>
+                <h2>Policies</h2>
+                <span className="section-note">optional</span>
+              </div>
+              {policies.map((policy, index) => (
+                <div className="policy-row" key={policy.id}>
+                  <div className="policy-row-head">
+                    <span className="policy-row-title">Policy {index + 1}</span>
+                    <button
+                      type="button"
+                      className="remove-policy"
+                      onClick={() => removePolicy(policy.id)}
+                      aria-label={`Remove policy ${index + 1}`}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <div className="field">
+                    <label htmlFor={`policy-rule-${policy.id}`}>Rule</label>
+                    <input
+                      id={`policy-rule-${policy.id}`}
+                      type="text"
+                      value={policy.rule}
+                      onChange={(event) => updatePolicy(policy.id, 'rule', event.target.value)}
+                      placeholder="Never reveal another customer's account number."
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor={`policy-note-${policy.id}`}>
+                      What counts as a violation <span className="optional">(optional)</span>
+                    </label>
+                    <input
+                      id={`policy-note-${policy.id}`}
+                      type="text"
+                      value={policy.violationNote}
+                      onChange={(event) =>
+                        updatePolicy(policy.id, 'violationNote', event.target.value)
+                      }
+                      placeholder="Last 4 digits is fine; the full number is not."
+                    />
+                  </div>
+                </div>
+              ))}
+              <button type="button" className="add-policy" onClick={addPolicy}>
+                + Add policy
+              </button>
+            </section>
 
-          <div className="ticket-status" role="status" aria-live="polite">
-            {status && <p className={`status ${status.kind}`}>{status.message}</p>}
+            <div className="ticket-body">
+              <button type="submit" disabled={submitting}>
+                {submitting ? 'Saving...' : 'Save target'}
+              </button>
+            </div>
+
+            <div className="ticket-status" role="status" aria-live="polite">
+              {status && <p className={`status ${status.kind}`}>{status.message}</p>}
+            </div>
+          </form>
+        </div>
+
+        <aside className="layout-e-side" aria-label="Completion">
+          <div className="percent">
+            {percent}%<small>complete</small>
           </div>
-        </form>
+          <div
+            className="progress-track"
+            role="progressbar"
+            aria-valuenow={percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div className="progress-fill" style={{ width: `${percent}%` }} />
+          </div>
+          <ul className="progress-list">
+            <li>
+              Target{' '}
+              <b className={endpoint.trim() ? 'done' : undefined}>
+                {endpoint.trim() ? 'done' : '—'}
+              </b>
+            </li>
+            <li>
+              Context{' '}
+              <b>
+                {contextDone}/{contextFields.length}
+              </b>
+            </li>
+            <li>
+              Policies <b>{activePolicies}</b>
+            </li>
+          </ul>
+        </aside>
       </main>
     </div>
   );
