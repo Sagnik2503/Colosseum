@@ -7,7 +7,7 @@ export const TargetContextSchema = z.object({
   intendedUsers: contextText,
   supportedTasks: contextText,
   domainSensitivity: contextText,
-  anythingElse: contextText,
+  anythingElse: contextText.optional(),
 });
 
 export const PolicySchema = z.object({

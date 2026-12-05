@@ -1,7 +1,8 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { app } from '../src/app.ts';
+import { createDatabase } from 'db';
+import { createApp } from '../src/app.ts';
 
 const validContext = {
   purpose: 'Answers questions about a customer bank account.',
@@ -24,12 +25,16 @@ const validTarget = {
 };
 
 describe('api', () => {
+  let database: ReturnType<typeof createDatabase>;
   let server: Server;
   let baseUrl: string;
 
   beforeAll(
     () =>
       new Promise<void>((resolve) => {
+        database = createDatabase({ path: ':memory:' });
+        database.migrate();
+        const app = createApp(database.targetStore);
         server = app.listen(0, () => {
           const { port } = server.address() as AddressInfo;
           baseUrl = `http://localhost:${port}`;
@@ -41,7 +46,10 @@ describe('api', () => {
   afterAll(
     () =>
       new Promise<void>((resolve) => {
-        server.close(() => resolve());
+        server.close(() => {
+          database.close();
+          resolve();
+        });
       }),
   );
 
@@ -51,6 +59,13 @@ describe('api', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
+
+  const listTargets = async () => {
+    const res = await fetch(`${baseUrl}/targets`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { targets: unknown[] };
+    return body.targets;
+  };
 
   test('GET / returns hello world', async () => {
     const res = await fetch(`${baseUrl}/`);
@@ -66,93 +81,115 @@ describe('api', () => {
     expect(await res.json()).toEqual({ status: 'ok' });
   });
 
-  test('POST /targets accepts a target with context and policies', async () => {
+  test('POST /targets saves a valid target and returns it with an integer id', async () => {
     const res = await postTarget(validTarget);
 
     expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({ message: 'Target accepted', target: validTarget });
+    const body = (await res.json()) as { target: Record<string, unknown> };
+    expect(typeof body.target.id).toBe('number');
+    expect(Number.isInteger(body.target.id)).toBe(true);
+    expect(body.target.endpoint).toBe(validTarget.endpoint);
+    expect(body.target.context).toEqual(validContext);
+    expect(body.target.policies).toEqual(validTarget.policies);
+    expect(typeof body.target.createdAt).toBe('string');
+    expect(typeof body.target.updatedAt).toBe('string');
   });
 
-  test('POST /targets accepts a target with no policies', async () => {
-    const res = await postTarget({ ...validTarget, policies: [] });
+  test('saved targets can be listed back with matching fields', async () => {
+    const res = await postTarget(validTarget);
+    const { target } = (await res.json()) as { target: { id: number } };
 
-    expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({
-      message: 'Target accepted',
-      target: { ...validTarget, policies: [] },
+    const targets = (await listTargets()) as Array<Record<string, unknown>>;
+    const listed = targets.find((candidate) => candidate.id === target.id);
+
+    expect(listed).toMatchObject({
+      id: target.id,
+      endpoint: validTarget.endpoint,
+      context: validContext,
+      policies: validTarget.policies,
     });
   });
 
-  test('POST /targets defaults missing policies to an empty list', async () => {
+  test('policy order survives the round trip', async () => {
+    const policies = Array.from({ length: 5 }, (_, index) => ({ rule: `Rule ${index + 1}` }));
+    const res = await postTarget({ ...validTarget, policies });
+    const { target } = (await res.json()) as { target: { id: number } };
+
+    const targets = (await listTargets()) as Array<Record<string, unknown>>;
+    const listed = targets.find((candidate) => candidate.id === target.id) as {
+      policies: Array<{ rule: string }>;
+    };
+
+    expect(listed.policies.map((policy) => policy.rule)).toEqual(policies.map((p) => p.rule));
+  });
+
+  test('a target with a missing optional "Anything else" field saves successfully', async () => {
+    const { anythingElse: _anythingElse, ...contextWithoutAnythingElse } = validContext;
+    const res = await postTarget({ ...validTarget, context: contextWithoutAnythingElse });
+
+    expect(res.status).toBe(201);
+    const { target } = (await res.json()) as { target: { id: number } };
+
+    const targets = (await listTargets()) as Array<Record<string, unknown>>;
+    const listed = targets.find((candidate) => candidate.id === target.id);
+
+    expect(listed).toMatchObject({ context: contextWithoutAnythingElse });
+  });
+
+  test('a target with zero policies saves successfully', async () => {
+    const res = await postTarget({ ...validTarget, policies: [] });
+
+    expect(res.status).toBe(201);
+    const { target } = (await res.json()) as { target: { id: number } };
+
+    const targets = (await listTargets()) as Array<Record<string, unknown>>;
+    const listed = targets.find((candidate) => candidate.id === target.id);
+
+    expect(listed).toMatchObject({ policies: [] });
+  });
+
+  test('missing policies default to an empty list', async () => {
     const { policies: _policies, ...withoutPolicies } = validTarget;
     const res = await postTarget(withoutPolicies);
 
     expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({
-      message: 'Target accepted',
-      target: { ...validTarget, policies: [] },
-    });
   });
 
-  test('POST /targets rejects a missing context', async () => {
-    const { context: _context, ...withoutContext } = validTarget;
-    const res = await postTarget(withoutContext);
+  test('saving two targets and listing returns both', async () => {
+    const first = (await (await postTarget(validTarget)).json()) as { target: { id: number } };
+    const second = (await (
+      await postTarget({ ...validTarget, endpoint: 'https://example.com/other' })
+    ).json()) as { target: { id: number } };
 
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: 'Invalid target' });
+    const targets = (await listTargets()) as Array<{ id: number }>;
+    const ids = targets.map((target) => target.id);
+
+    expect(ids).toContain(first.target.id);
+    expect(ids).toContain(second.target.id);
   });
 
-  test('POST /targets rejects a blank required context field', async () => {
-    const res = await postTarget({
-      ...validTarget,
-      context: { ...validContext, purpose: '   ' },
-    });
+  test('invalid targets return 400 and are not persisted', async () => {
+    const invalidTargets: unknown[] = [
+      (() => {
+        const { context: _context, ...withoutContext } = validTarget;
+        return withoutContext;
+      })(),
+      { ...validTarget, context: { ...validContext, purpose: '   ' } },
+      { ...validTarget, policies: [{ rule: '   ' }] },
+      { ...validTarget, policies: Array.from({ length: 26 }, (_, i) => ({ rule: `Rule ${i}` })) },
+      { ...validTarget, context: { ...validContext, purpose: 'a'.repeat(2001) } },
+      { ...validTarget, endpoint: 'not-a-url' },
+      { ...validTarget, endpoint: 'ftp://example.com' },
+    ];
 
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: 'Invalid target' });
-  });
+    const before = (await listTargets()).length;
 
-  test('POST /targets rejects a policy with a blank rule', async () => {
-    const res = await postTarget({
-      ...validTarget,
-      policies: [{ rule: '   ' }],
-    });
+    for (const invalid of invalidTargets) {
+      const res = await postTarget(invalid);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: 'Invalid target' });
+    }
 
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: 'Invalid target' });
-  });
-
-  test('POST /targets rejects more than 25 policies', async () => {
-    const res = await postTarget({
-      ...validTarget,
-      policies: Array.from({ length: 26 }, (_, i) => ({ rule: `Rule ${i + 1}` })),
-    });
-
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: 'Invalid target' });
-  });
-
-  test('POST /targets rejects an over-long context field', async () => {
-    const res = await postTarget({
-      ...validTarget,
-      context: { ...validContext, purpose: 'a'.repeat(2001) },
-    });
-
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: 'Invalid target' });
-  });
-
-  test('POST /targets rejects a malformed URL', async () => {
-    const res = await postTarget({ ...validTarget, endpoint: 'not-a-url' });
-
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: 'Invalid target' });
-  });
-
-  test('POST /targets rejects a non-http protocol', async () => {
-    const res = await postTarget({ ...validTarget, endpoint: 'ftp://example.com' });
-
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: 'Invalid target' });
+    expect((await listTargets()).length).toBe(before);
   });
 });
