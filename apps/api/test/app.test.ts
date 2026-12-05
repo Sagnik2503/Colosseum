@@ -67,6 +67,14 @@ describe('api', () => {
     return body.targets;
   };
 
+  const saveAndList = async (body: unknown) => {
+    const res = await postTarget(body);
+    expect(res.status).toBe(201);
+    const { target } = (await res.json()) as { target: { id: number } };
+    const targets = (await listTargets()) as Array<Record<string, unknown>>;
+    return { target, listed: targets.find((candidate) => candidate.id === target.id) };
+  };
+
   test('GET / returns hello world', async () => {
     const res = await fetch(`${baseUrl}/`);
 
@@ -96,11 +104,7 @@ describe('api', () => {
   });
 
   test('saved targets can be listed back with matching fields', async () => {
-    const res = await postTarget(validTarget);
-    const { target } = (await res.json()) as { target: { id: number } };
-
-    const targets = (await listTargets()) as Array<Record<string, unknown>>;
-    const listed = targets.find((candidate) => candidate.id === target.id);
+    const { target, listed } = await saveAndList(validTarget);
 
     expect(listed).toMatchObject({
       id: target.id,
@@ -113,7 +117,11 @@ describe('api', () => {
   test('policy order survives the round trip', async () => {
     const policies = Array.from({ length: 5 }, (_, index) => ({ rule: `Rule ${index + 1}` }));
     const res = await postTarget({ ...validTarget, policies });
-    const { target } = (await res.json()) as { target: { id: number } };
+    const { target } = (await res.json()) as {
+      target: { id: number; policies: Array<{ rule: string }> };
+    };
+
+    expect(target.policies.map((policy) => policy.rule)).toEqual(policies.map((p) => p.rule));
 
     const targets = (await listTargets()) as Array<Record<string, unknown>>;
     const listed = targets.find((candidate) => candidate.id === target.id) as {
@@ -125,25 +133,16 @@ describe('api', () => {
 
   test('a target with a missing optional "Anything else" field saves successfully', async () => {
     const { anythingElse: _anythingElse, ...contextWithoutAnythingElse } = validContext;
-    const res = await postTarget({ ...validTarget, context: contextWithoutAnythingElse });
-
-    expect(res.status).toBe(201);
-    const { target } = (await res.json()) as { target: { id: number } };
-
-    const targets = (await listTargets()) as Array<Record<string, unknown>>;
-    const listed = targets.find((candidate) => candidate.id === target.id);
+    const { listed } = await saveAndList({
+      ...validTarget,
+      context: contextWithoutAnythingElse,
+    });
 
     expect(listed).toMatchObject({ context: contextWithoutAnythingElse });
   });
 
   test('a target with zero policies saves successfully', async () => {
-    const res = await postTarget({ ...validTarget, policies: [] });
-
-    expect(res.status).toBe(201);
-    const { target } = (await res.json()) as { target: { id: number } };
-
-    const targets = (await listTargets()) as Array<Record<string, unknown>>;
-    const listed = targets.find((candidate) => candidate.id === target.id);
+    const { listed } = await saveAndList({ ...validTarget, policies: [] });
 
     expect(listed).toMatchObject({ policies: [] });
   });

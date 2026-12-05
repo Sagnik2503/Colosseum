@@ -14,8 +14,9 @@ product later needs a server database.
 
 - Use SQLite through Drizzle ORM (`better-sqlite3` driver) and Drizzle Kit.
 - Put the database behind `packages/db`, a workspace module whose public
-  surface is a database handle with `createTarget`, `listTargets`, `migrate`,
-  and `close`. Callers never see tables, SQL, or the driver.
+  surface is a database handle exposing a `TargetStore` (with `createTarget`
+  and `listTargets`) plus `migrate` and `close`. Callers never see tables, SQL,
+  or the driver.
 - Have the API depend on a `TargetStore` interface injected when the app is
   constructed. Tests inject an in-memory SQLite database; the server injects a
   file-backed one.

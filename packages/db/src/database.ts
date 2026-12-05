@@ -30,10 +30,10 @@ export const defaultDatabasePath = resolve(repoRoot, 'data/colosseum.db');
 
 const migrationsFolder = fileURLToPath(new URL('../drizzle', import.meta.url));
 
-type Row = typeof targets.$inferSelect;
+type TargetRow = typeof targets.$inferSelect;
 type PolicyRow = typeof policies.$inferSelect;
 
-function toContext(row: Row): TargetContext {
+function toContext(row: TargetRow): TargetContext {
   return {
     purpose: row.purpose,
     intendedUsers: row.intendedUsers,
@@ -43,7 +43,7 @@ function toContext(row: Row): TargetContext {
   };
 }
 
-function toSavedTarget(row: Row, policyRows: PolicyRow[]): SavedTarget {
+function toSavedTarget(row: TargetRow, policyRows: PolicyRow[]): SavedTarget {
   return {
     id: row.id,
     endpoint: row.endpoint,
@@ -104,7 +104,10 @@ export function createDatabase(options: { path?: string } = {}): DatabaseHandle 
                 .returning()
                 .all();
 
-        return toSavedTarget(row, policyRows);
+        return toSavedTarget(
+          row,
+          policyRows.sort((a, b) => a.position - b.position),
+        );
       });
     },
 
