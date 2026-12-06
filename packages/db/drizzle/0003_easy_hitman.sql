@@ -1,0 +1,1 @@
+ALTER TABLE `target_enrichments` ADD `attack_objectives` text DEFAULT '[]' NOT NULL;

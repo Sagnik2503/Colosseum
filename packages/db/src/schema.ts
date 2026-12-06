@@ -30,6 +30,10 @@ export const targetEnrichments = sqliteTable('target_enrichments', {
     .references(() => targets.id),
   inferredBehaviours: text('inferred_behaviours', { mode: 'json' }).$type<string[]>().notNull(),
   likelyMisuse: text('likely_misuse', { mode: 'json' }).$type<string[]>().notNull(),
+  attackObjectives: text('attack_objectives', { mode: 'json' })
+    .$type<string[]>()
+    .notNull()
+    .default([]),
   rationale: text('rationale').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });
