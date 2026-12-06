@@ -9,6 +9,7 @@ import {
   SensitiveDataFilter,
 } from '@mastra/observability';
 import { enrichmentAgent } from './agents/enrichment';
+import { testGenerationAgent } from './agents/test-generation';
 import { enrichRoute } from './routes/enrich';
 
 export const mastra = new Mastra({
@@ -18,7 +19,7 @@ export const mastra = new Mastra({
   server: {
     apiRoutes: [enrichRoute],
   },
-  agents: { enrichment: enrichmentAgent },
+  agents: { enrichment: enrichmentAgent, testGeneration: testGenerationAgent },
   storage: new MastraCompositeStore({
     id: 'composite-storage',
     default: new LibSQLStore({
