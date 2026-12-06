@@ -34,6 +34,11 @@ const contextFields = [
 type ContextKey = (typeof contextFields)[number]['key'];
 type ContextState = Record<ContextKey, string>;
 type PolicyRow = { id: string; rule: string; violationNote: string };
+type Enrichment = {
+  inferredBehaviours: string[];
+  likelyMisuse: string[];
+  rationale: string;
+};
 
 const requiredContextFields = contextFields.filter((field) => field.key !== 'anythingElse');
 const requiredTotal = requiredContextFields.length + 2;
@@ -58,6 +63,8 @@ function App() {
   const [policies, setPolicies] = useState<PolicyRow[]>(() => [createPolicyRow()]);
   const [status, setStatus] = useState<Status>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [savedEnrichment, setSavedEnrichment] = useState<Enrichment | null>(null);
+  const [enrichmentNote, setEnrichmentNote] = useState<string | null>(null);
 
   const contextDone = requiredContextFields.filter(
     (field) => context[field.key].trim().length > 0,
@@ -88,6 +95,8 @@ function App() {
     event.preventDefault();
     setSubmitting(true);
     setStatus(null);
+    setSavedEnrichment(null);
+    setEnrichmentNote(null);
 
     const anythingElse = context.anythingElse.trim();
     const payload = {
@@ -115,9 +124,18 @@ function App() {
       });
 
       if (res.ok) {
+        const body = (await res.json()) as {
+          target?: { enrichment?: Enrichment | null };
+          enrichmentError?: string;
+        };
+        const enrichment = body.target?.enrichment ?? null;
+        setSavedEnrichment(enrichment);
+        setEnrichmentNote(body.enrichmentError ?? null);
         setStatus({
           kind: 'success',
-          message: 'Target saved. Context and policies stored.',
+          message: enrichment
+            ? 'Target saved. Context and policies stored, with inferred context attached.'
+            : 'Target saved. Context and policies stored.',
         });
       } else if (res.status === 400) {
         const body = (await res.json()) as { issues?: Array<{ message: string }> };
@@ -314,6 +332,44 @@ function App() {
               )}
             </div>
           </form>
+
+          {savedEnrichment && (
+            <section className="enrichment" aria-label="Inferred context">
+              <div className="section-head">
+                <span className="section-index">04</span>
+                <h2>Inferred context</h2>
+                <span className="section-note">read-only</span>
+              </div>
+              <div className="enrichment-grid">
+                <div className="enrichment-group">
+                  <h3>Likely behaviours</h3>
+                  <ul>
+                    {savedEnrichment.inferredBehaviours.map((item, index) => (
+                      <li key={`${index}-${item}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="enrichment-group">
+                  <h3>Likely misuse</h3>
+                  <ul>
+                    {savedEnrichment.likelyMisuse.map((item, index) => (
+                      <li key={`${index}-${item}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <div className="enrichment-group enrichment-rationale">
+                <h3>Why these inferences</h3>
+                <p>{savedEnrichment.rationale}</p>
+              </div>
+            </section>
+          )}
+
+          {!savedEnrichment && enrichmentNote && (
+            <p className="enrichment-unavailable" role="note">
+              {enrichmentNote}
+            </p>
+          )}
         </div>
 
         <aside className="layout-e-side" aria-label="Completion">

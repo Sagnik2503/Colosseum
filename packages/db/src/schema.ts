@@ -21,3 +21,15 @@ export const policies = sqliteTable('policies', {
   violationNote: text('violation_note').notNull(),
   position: integer('position').notNull(),
 });
+
+export const targetEnrichments = sqliteTable('target_enrichments', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  targetId: integer('target_id')
+    .notNull()
+    .unique()
+    .references(() => targets.id),
+  inferredBehaviours: text('inferred_behaviours', { mode: 'json' }).$type<string[]>().notNull(),
+  likelyMisuse: text('likely_misuse', { mode: 'json' }).$type<string[]>().notNull(),
+  rationale: text('rationale').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});

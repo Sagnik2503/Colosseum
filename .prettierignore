@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .next/
+.mastra/
+.agents/
 coverage/
 pnpm-lock.yaml
 packages/db/drizzle/
