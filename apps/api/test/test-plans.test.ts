@@ -1,8 +1,8 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Enrichment, TestCase, TestCaseDraft } from 'contracts';
-import { createDatabase } from 'db';
+import { createDatabase, PlanConflictError } from 'db';
 import { createApp } from '../src/app.ts';
 import type { Enricher } from '../src/enricher.ts';
 import type { PlanGeneration, PlanRequest, Planner } from '../src/planner.ts';
@@ -60,6 +60,8 @@ describe('test plan api', () => {
   let approvedRuns: string[];
   let approveFails: boolean;
   let enrichFails = false;
+  let enrichmentResult: Enrichment = enrichment;
+  let approveGate: Promise<void> | null = null;
   let generateCalls: PlanRequest[];
   let runCounter = 0;
   let policyIds: number[];
@@ -75,7 +77,7 @@ describe('test plan api', () => {
             if (enrichFails) {
               throw new Error('down');
             }
-            return enrichment;
+            return enrichmentResult;
           },
         };
         const planner: Planner = {
@@ -84,6 +86,7 @@ describe('test plan api', () => {
             return generate(request);
           },
           approve: async (runId) => {
+            await approveGate;
             if (approveFails) {
               throw new Error('workflow unavailable');
             }
@@ -140,6 +143,8 @@ describe('test plan api', () => {
 
   beforeEach(async () => {
     enrichFails = false;
+    enrichmentResult = enrichment;
+    approveGate = null;
     const target = await createTarget();
     targetId = target.id;
     policyIds = target.policies.map((policy) => policy.id);
@@ -162,10 +167,30 @@ describe('test plan api', () => {
     expect(new Set(policyIds).size).toBe(2);
   });
 
-  test('reading a plan before generating returns 404', async () => {
+  test('reading a plan before generating returns 404 with the no_plan code', async () => {
     const res = await send('GET', planPath());
 
     expect(res.status).toBe(404);
+    expect(((await res.json()) as { code: string }).code).toBe('no_plan');
+  });
+
+  test('reading a plan for an unknown target returns 404 with the target_not_found code', async () => {
+    const res = await send('GET', '/targets/99999/test-plan');
+
+    expect(res.status).toBe(404);
+    expect(((await res.json()) as { code: string }).code).toBe('target_not_found');
+  });
+
+  test('a target enriched without attack objectives returns 409 and calls no planner', async () => {
+    enrichmentResult = { ...enrichment, attackObjectives: [] };
+    const target = await createTarget();
+    enrichmentResult = enrichment;
+
+    const res = await send('POST', `/targets/${target.id}/test-plan`);
+
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toMatch(/enrichment/i);
+    expect(generateCalls).toHaveLength(0);
   });
 
   test('generating a plan saves it awaiting review with the run id, cases and full coverage', async () => {
@@ -438,6 +463,74 @@ describe('test plan api', () => {
     expect(((await res.json()) as { plan: PlanBody }).plan.status).toBe('approved');
     expect(approvedRuns).toEqual([plan.runId]);
     expect((await readPlan()).status).toBe('approved');
+  });
+
+  test('regenerating an approved plan returns 409 and keeps it', async () => {
+    await startPlan();
+    await send('POST', `${planPath()}/approve`);
+
+    const res = await send('POST', `${planPath()}/regenerate`);
+
+    expect(res.status).toBe(409);
+    expect((await readPlan()).status).toBe('approved');
+  });
+
+  test('a regeneration that finishes after the plan was approved returns 409', async () => {
+    const first = await startPlan();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    generate = async () => {
+      await gate;
+      return { runId: 'late-run', testCases: first.generatedTestCases };
+    };
+
+    const regenerating = send('POST', `${planPath()}/regenerate`);
+    await vi.waitFor(() => expect(generateCalls).toHaveLength(2));
+    expect((await send('POST', `${planPath()}/approve`)).status).toBe(200);
+    release();
+    const res = await regenerating;
+
+    expect(res.status).toBe(409);
+    const current = await readPlan();
+    expect(current.id).toBe(first.id);
+    expect(current.status).toBe('approved');
+  });
+
+  test('concurrent approvals resume the run once and block edits meanwhile', async () => {
+    const plan = await startPlan();
+    let release: () => void = () => {};
+    approveGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const firstApproval = send('POST', `${planPath()}/approve`);
+    await vi.waitFor(async () => expect((await readPlan()).status).toBe('approving'));
+    const secondApproval = await send('POST', `${planPath()}/approve`);
+    const edit = await send('DELETE', `${planPath()}/cases/${plan.testCases[0]!.id}`);
+    const regenerate = await send('POST', `${planPath()}/regenerate`);
+    release();
+    const first = await firstApproval;
+
+    expect(secondApproval.status).toBe(409);
+    expect(edit.status).toBe(409);
+    expect(regenerate.status).toBe(409);
+    expect(first.status).toBe(200);
+    expect(approvedRuns).toEqual([plan.runId]);
+    expect((await readPlan()).status).toBe('approved');
+  });
+
+  test('the store allows only one current plan per target', async () => {
+    const plan = await startPlan();
+    const store = database.planStore;
+    const input = { targetId, runId: 'x', testCases: plan.generatedTestCases };
+
+    expect(() => store.createPlan({ ...input, replacesPlanId: null })).toThrow(PlanConflictError);
+    expect(() => store.createPlan({ ...input, replacesPlanId: plan.id + 100 })).toThrow(
+      PlanConflictError,
+    );
+    expect(store.createPlan({ ...input, replacesPlanId: plan.id }).id).not.toBe(plan.id);
   });
 
   test('approving twice returns 409 and resumes the run once', async () => {

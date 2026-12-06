@@ -90,4 +90,24 @@ describe('approve route', () => {
     );
     expect(res.status).toBe(413);
   });
+
+  test('aborts a chunked body as soon as it passes the limit', async () => {
+    const runner = fakeRunner();
+    let pulls = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(new TextEncoder().encode('x'.repeat(16 * 1024)));
+      },
+    });
+    const request = new Request('http://localhost/x', {
+      method: 'POST',
+      body: stream,
+      duplex: 'half',
+    } as RequestInit);
+    const res = await handleApprovePlan(runner, request);
+    expect(res.status).toBe(413);
+    expect(pulls).toBeLessThan(10);
+    expect(runner.approve).not.toHaveBeenCalled();
+  });
 });

@@ -1,7 +1,8 @@
 import type { PlanView, Strategy, TargetView, TestCaseDraft } from './types.ts';
 
 export type ApiResult<T> =
-  { ok: true; data: T } | { ok: false; status: number; message: string; details: string[] };
+  | { ok: true; data: T }
+  | { ok: false; status: number; code?: string; message: string; details: string[] };
 
 const unreachable =
   'Could not reach the API. Check that it is running on port 3000, then try again.';
@@ -26,11 +27,13 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
   const failure = (payload ?? {}) as {
     error?: string;
+    code?: string;
     issues?: Array<{ message: string }>;
   };
   return {
     ok: false,
     status: res.status,
+    code: failure.code,
     message:
       failure.error ??
       (res.status >= 502 && res.status <= 504

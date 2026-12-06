@@ -1,4 +1,4 @@
-export { createDatabase, defaultDatabasePath } from './database.ts';
+export { createDatabase, defaultDatabasePath, PlanConflictError } from './database.ts';
 export type {
   DatabaseHandle,
   PlanStatus,

@@ -11,14 +11,17 @@ import {
 import { enrichmentAgent } from './agents/enrichment';
 import { testGenerationAgent } from './agents/test-generation';
 import { enrichRoute } from './routes/enrich';
+import { approvePlanRoute, generatePlanRoute } from './routes/test-plan';
+import { testPlanWorkflow } from './workflows/test-plan';
 
 export const mastra = new Mastra({
   bundler: {
     externals: ['@duckdb/node-bindings'],
   },
   server: {
-    apiRoutes: [enrichRoute],
+    apiRoutes: [enrichRoute, generatePlanRoute, approvePlanRoute],
   },
+  workflows: { testPlan: testPlanWorkflow },
   agents: { enrichment: enrichmentAgent, testGeneration: testGenerationAgent },
   storage: new MastraCompositeStore({
     id: 'composite-storage',
