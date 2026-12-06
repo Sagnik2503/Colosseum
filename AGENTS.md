@@ -69,7 +69,8 @@ For full-stack changes that affect what the user sees, add before/after screensh
 - Capture "before" on the base branch before changing code, and "after" once the feature works. Same screens, same state, same viewport. Name them `<screen>-before.png` and `<screen>-after.png`.
 - After raising the PR, use the Playwright browser to edit the description and upload the images through GitHub's web upload. Put them under "Before" and "After" headings with a one-line caption each. Confirm they render.
 - If the browser isn't logged into GitHub, stop and ask me to log in. Never commit images to the repo.
-- Cleanup: once the images render, delete all screenshots you created (including `.playwright-mcp/`) and confirm `git status` shows no stray image files.
+- Screenshots are saved inside the repo in `.playwright-mcp/` (the Playwright MCP default), which is gitignored so they are never committed.
+- Cleanup: once the images render on the PR, delete `.playwright-mcp/` and confirm it no longer exists and `git status` shows no stray image files. Because the folder is gitignored, check with `ls`, not only `git status`.
 - Skip for refactors, backend-only, or config changes, and say so in the PR.
 
 ## Grilling & Decision Making
