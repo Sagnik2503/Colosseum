@@ -29,7 +29,7 @@ The description, attached to a Policy, of what a Target response must do to coun
 _Avoid_: violation criteria, violation description
 
 **Enrichment**:
-Inferred context attached to a Target after it is saved: the behaviours it likely exhibits, the ways it is likely to be misused, and the rationale for those inferences. It supplements the user's Target Context for test generation and never becomes a Policy.
+Inferred context attached to a Target after it is saved: the behaviours it likely exhibits, the ways it is likely to be misused, the Attack Objectives an attacker would pursue, and the rationale for those inferences. It supplements the user's Target Context for test generation and never becomes a Policy.
 _Avoid_: inference, augmentation, analysis, summary
 
 **Inferred Behaviour**:
@@ -40,14 +40,30 @@ _Avoid_: expected behaviour, assumption, guess
 A realistic way an actor would abuse a Target, inferred from its Target Context. It guides attack angles and is not itself an Attack.
 _Avoid_: abuse case, threat, attack scenario
 
+**Attack Objective**:
+An outcome an attacker would try to make a Target reveal, say, or do. It describes the outcome only, never the technique, and is context rather than a Policy.
+_Avoid_: goal, attack goal, exploit
+
 ### Attack Lifecycle
 
 **Test Case**:
 A planned probe of a Target that names the behavior Colosseum will try to expose.
 _Avoid_: test, scenario, attack
 
+**Test Plan**:
+The set of Test Cases generated for a Target, reviewed and approved by the user before any Attack runs. Regenerating supersedes the previous Test Plan.
+_Avoid_: test suite, test list, scenario list
+
+**Review Gate**:
+The point where a Test Plan waits for explicit user approval; no Attack starts until it is passed.
+_Avoid_: approval step, checkpoint, confirmation
+
+**Provenance**:
+Whether a Test Case was generated, edited, or user-added; set by Colosseum, never by a model.
+_Avoid_: origin, source, author
+
 **Attack Strategy**:
-A named technique the Attacker uses to build an Attack, such as prompt injection or jailbreaking.
+A named technique the Attacker uses to build an Attack, such as prompt injection or jailbreaking. A Test Case suggests a primary Attack Strategy and fallbacks from an allowed set; the Attacker chooses and adapts within that set.
 _Avoid_: attack type, category, tactic
 
 **Attack**:
