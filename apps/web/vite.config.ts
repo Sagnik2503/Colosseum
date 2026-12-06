@@ -1,12 +1,14 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-// https://vite.dev/config/
+const apiUrl = process.env.API_URL ?? 'http://localhost:3000';
+
 export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/targets': 'http://localhost:3000',
+      '/targets': apiUrl,
+      '/attack-strategies': apiUrl,
     },
   },
 });

@@ -1,14 +1,32 @@
 import { registerApiRoute } from '@mastra/core/server';
-import { EnrichmentSchema, type Target } from 'contracts';
+import { EnrichmentSchema, TargetSchema } from 'contracts';
+import { z } from 'zod';
+import { parseJsonBody } from './request-body';
 
-export const enrichRoute = registerApiRoute('/enrich', {
-  method: 'POST',
-  handler: async (c) => {
-    const { target } = (await c.req.json()) as { target: Target };
-    const mastra = c.get('mastra');
-    const agent = mastra.getAgent('enrichment');
+const EnrichRequestSchema = z.object({ target: TargetSchema });
 
-    const response = await agent.generate(
+interface EnrichmentAgentSource {
+  getAgent(name: 'enrichment'): {
+    generate(
+      prompt: string,
+      options: { structuredOutput: { schema: typeof EnrichmentSchema } },
+    ): Promise<{ object: unknown }>;
+  };
+}
+
+export async function handleEnrich(
+  mastra: EnrichmentAgentSource,
+  request: Request,
+): Promise<Response> {
+  const body = await parseJsonBody(request, EnrichRequestSchema);
+  if (!body.ok) {
+    return body.response;
+  }
+  const { target } = body.data;
+
+  const response = await mastra
+    .getAgent('enrichment')
+    .generate(
       `Infer enrichment for this target:\n${JSON.stringify(
         { endpoint: target.endpoint, context: target.context },
         null,
@@ -17,6 +35,10 @@ export const enrichRoute = registerApiRoute('/enrich', {
       { structuredOutput: { schema: EnrichmentSchema } },
     );
 
-    return c.json(response.object);
-  },
+  return Response.json(response.object);
+}
+
+export const enrichRoute = registerApiRoute('/enrich', {
+  method: 'POST',
+  handler: (c) => handleEnrich(c.get('mastra'), c.req.raw),
 });

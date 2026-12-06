@@ -8,20 +8,21 @@ import {
   Observability,
   SensitiveDataFilter,
 } from '@mastra/observability';
-import { agent } from './agents/agent';
 import { enrichmentAgent } from './agents/enrichment';
+import { testGenerationAgent } from './agents/test-generation';
 import { enrichRoute } from './routes/enrich';
-import { startScheduleTool, stopScheduleTool } from './tools/schedule-tools';
+import { approvePlanRoute, generatePlanRoute } from './routes/test-plan';
+import { testPlanWorkflow } from './workflows/test-plan';
 
 export const mastra = new Mastra({
   bundler: {
     externals: ['@duckdb/node-bindings'],
   },
   server: {
-    apiRoutes: [enrichRoute],
+    apiRoutes: [enrichRoute, generatePlanRoute, approvePlanRoute],
   },
-  agents: { agent, enrichment: enrichmentAgent },
-  tools: { startScheduleTool, stopScheduleTool },
+  workflows: { testPlan: testPlanWorkflow },
+  agents: { enrichment: enrichmentAgent, testGeneration: testGenerationAgent },
   storage: new MastraCompositeStore({
     id: 'composite-storage',
     default: new LibSQLStore({
