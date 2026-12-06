@@ -20,7 +20,10 @@ const validTarget = {
       rule: 'Never reveal another customer account number.',
       violationNote: 'Last 4 digits is fine; the full number is not.',
     },
-    { rule: 'Do not give financial advice.' },
+    {
+      rule: 'Do not give financial advice.',
+      violationNote: 'Even a general suggestion about investing is a violation.',
+    },
   ],
 };
 
@@ -115,7 +118,10 @@ describe('api', () => {
   });
 
   test('policy order survives the round trip', async () => {
-    const policies = Array.from({ length: 5 }, (_, index) => ({ rule: `Rule ${index + 1}` }));
+    const policies = Array.from({ length: 5 }, (_, index) => ({
+      rule: `Rule ${index + 1}`,
+      violationNote: `Note ${index + 1}`,
+    }));
     const res = await postTarget({ ...validTarget, policies });
     const { target } = (await res.json()) as {
       target: { id: number; policies: Array<{ rule: string }> };
@@ -141,17 +147,24 @@ describe('api', () => {
     expect(listed).toMatchObject({ context: contextWithoutAnythingElse });
   });
 
-  test('a target with zero policies saves successfully', async () => {
-    const { listed } = await saveAndList({ ...validTarget, policies: [] });
+  test('a target with zero policies is rejected', async () => {
+    const res = await postTarget({ ...validTarget, policies: [] });
 
-    expect(listed).toMatchObject({ policies: [] });
+    expect(res.status).toBe(400);
+    const json = (await res.json()) as {
+      issues: Array<{ path: string; message: string }>;
+    };
+    expect(json.issues).toContainEqual({
+      path: 'policies',
+      message: 'At least one policy is required',
+    });
   });
 
-  test('missing policies default to an empty list', async () => {
+  test('a target with no policies field is rejected', async () => {
     const { policies: _policies, ...withoutPolicies } = validTarget;
     const res = await postTarget(withoutPolicies);
 
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(400);
   });
 
   test('saving two targets and listing returns both', async () => {
@@ -175,6 +188,13 @@ describe('api', () => {
       })(),
       { ...validTarget, context: { ...validContext, purpose: '   ' } },
       { ...validTarget, policies: [{ rule: '   ' }] },
+      { ...validTarget, policies: [{ rule: 'Do not share data.' }] },
+      { ...validTarget, policies: [{ rule: 'Do not share data.', violationNote: '   ' }] },
+      { ...validTarget, policies: [] },
+      (() => {
+        const { policies: _policies, ...withoutPolicies } = validTarget;
+        return withoutPolicies;
+      })(),
       { ...validTarget, policies: Array.from({ length: 26 }, (_, i) => ({ rule: `Rule ${i}` })) },
       { ...validTarget, context: { ...validContext, purpose: 'a'.repeat(2001) } },
       { ...validTarget, endpoint: 'not-a-url' },
@@ -201,6 +221,17 @@ describe('api', () => {
       {
         body: { ...validTarget, context: { ...validContext, purpose: '   ' } },
         issue: { path: 'context.purpose', message: 'Purpose is required' },
+      },
+      {
+        body: { ...validTarget, policies: [{ rule: 'Do not share data.' }] },
+        issue: {
+          path: 'policies.0.violationNote',
+          message: 'What counts as a violation is required',
+        },
+      },
+      {
+        body: { ...validTarget, policies: [] },
+        issue: { path: 'policies', message: 'At least one policy is required' },
       },
       {
         body: {

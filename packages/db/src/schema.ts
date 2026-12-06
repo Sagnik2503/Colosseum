@@ -18,6 +18,6 @@ export const policies = sqliteTable('policies', {
     .notNull()
     .references(() => targets.id),
   rule: text('rule').notNull(),
-  violationNote: text('violation_note'),
+  violationNote: text('violation_note').notNull(),
   position: integer('position').notNull(),
 });

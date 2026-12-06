@@ -24,6 +24,10 @@ _Avoid_: description, prompt, config
 A rule a Target is expected to follow; the standard a response is judged against.
 _Avoid_: guideline, rule, constraint
 
+**Violation Note**:
+The description, attached to a Policy, of what a Target response must do to count as breaking it. Every Policy has one.
+_Avoid_: violation criteria, violation description
+
 ### Attack Lifecycle
 
 **Test Case**:

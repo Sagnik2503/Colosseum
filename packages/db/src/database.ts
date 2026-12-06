@@ -50,7 +50,7 @@ function toSavedTarget(row: TargetRow, policyRows: PolicyRow[]): SavedTarget {
     context: toContext(row),
     policies: policyRows.map((policy) => ({
       rule: policy.rule,
-      ...(policy.violationNote === null ? {} : { violationNote: policy.violationNote }),
+      violationNote: policy.violationNote,
     })),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -97,7 +97,7 @@ export function createDatabase(options: { path?: string } = {}): DatabaseHandle 
                   target.policies.map((policy, position) => ({
                     targetId: row.id,
                     rule: policy.rule,
-                    violationNote: policy.violationNote ?? null,
+                    violationNote: policy.violationNote,
                     position,
                   })),
                 )

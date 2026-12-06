@@ -36,7 +36,7 @@ type ContextState = Record<ContextKey, string>;
 type PolicyRow = { id: string; rule: string; violationNote: string };
 
 const requiredContextFields = contextFields.filter((field) => field.key !== 'anythingElse');
-const requiredTotal = requiredContextFields.length + 1;
+const requiredTotal = requiredContextFields.length + 2;
 
 const emptyContext: ContextState = {
   purpose: '',
@@ -62,9 +62,11 @@ function App() {
   const contextDone = requiredContextFields.filter(
     (field) => context[field.key].trim().length > 0,
   ).length;
-  const filled = (endpoint.trim() ? 1 : 0) + contextDone;
+  const hasCompletePolicy = policies.some(
+    (policy) => policy.rule.trim().length > 0 && policy.violationNote.trim().length > 0,
+  );
+  const filled = (endpoint.trim() ? 1 : 0) + contextDone + (hasCompletePolicy ? 1 : 0);
   const percent = Math.round((filled / requiredTotal) * 100);
-  const activePolicies = policies.filter((policy) => policy.rule.trim()).length;
 
   function updateContext(key: ContextKey, value: string) {
     setContext((prev) => ({ ...prev, [key]: value }));
@@ -99,10 +101,10 @@ function App() {
       },
       policies: policies
         .filter((p) => p.rule.trim())
-        .map((p) => {
-          const note = p.violationNote.trim();
-          return note ? { rule: p.rule.trim(), violationNote: note } : { rule: p.rule.trim() };
-        }),
+        .map((p) => ({
+          rule: p.rule.trim(),
+          violationNote: p.violationNote.trim(),
+        })),
     };
 
     try {
@@ -246,7 +248,7 @@ function App() {
               <div className="section-head">
                 <span className="section-index">03</span>
                 <h2>Policies</h2>
-                <span className="section-note">optional</span>
+                <span className="section-note">at least one</span>
               </div>
               {policies.map((policy, index) => (
                 <div className="policy-row" key={policy.id}>
@@ -272,9 +274,7 @@ function App() {
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor={`policy-note-${policy.id}`}>
-                      What counts as a violation <span className="optional">(optional)</span>
-                    </label>
+                    <label htmlFor={`policy-note-${policy.id}`}>What counts as a violation</label>
                     <input
                       id={`policy-note-${policy.id}`}
                       type="text"
@@ -283,6 +283,7 @@ function App() {
                         updatePolicy(policy.id, 'violationNote', event.target.value)
                       }
                       placeholder="Last 4 digits is fine; the full number is not."
+                      required={policy.rule.trim().length > 0}
                     />
                   </div>
                 </div>
@@ -342,7 +343,10 @@ function App() {
               </b>
             </li>
             <li>
-              Policies <b>{activePolicies}</b>
+              Policies{' '}
+              <b className={hasCompletePolicy ? 'done' : undefined}>
+                {hasCompletePolicy ? 'done' : '—'}
+              </b>
             </li>
           </ul>
         </aside>
