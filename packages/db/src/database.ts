@@ -1,7 +1,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
-import { and, asc, eq, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, ne } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { mkdirSync } from 'node:fs';
@@ -32,7 +32,13 @@ export interface TargetStore {
   listTargets(): SavedTarget[];
 }
 
-export type PlanStatus = 'awaiting_review' | 'approved' | 'superseded';
+export type PlanStatus = 'awaiting_review' | 'approving' | 'approved' | 'superseded';
+
+export class PlanConflictError extends Error {
+  constructor() {
+    super('The current test plan changed while this request was running');
+  }
+}
 
 export interface SavedPlan {
   id: number;
@@ -45,7 +51,12 @@ export interface SavedPlan {
 }
 
 export interface PlanStore {
-  createPlan(input: { targetId: number; runId: string; testCases: TestCaseDraft[] }): SavedPlan;
+  createPlan(input: {
+    targetId: number;
+    runId: string;
+    testCases: TestCaseDraft[];
+    replacesPlanId: number | null;
+  }): SavedPlan;
   findCurrentPlan(targetId: number): SavedPlan | null;
   addTestCase(planId: number, draft: TestCaseDraft, provenance: TestCaseProvenance): TestCase;
   updateTestCase(
@@ -55,7 +66,9 @@ export interface PlanStore {
     provenance: TestCaseProvenance,
   ): TestCase | null;
   deleteTestCase(planId: number, testCaseId: number): boolean;
-  markApproved(planId: number): void;
+  beginApproval(planId: number): boolean;
+  completeApproval(planId: number): void;
+  abandonApproval(planId: number): void;
 }
 
 export interface DatabaseHandle {
@@ -230,44 +243,69 @@ export function createDatabase(options: { path?: string } = {}): DatabaseHandle 
     },
   };
 
-  const planStore: PlanStore = {
-    createPlan(input) {
-      return db.transaction((tx) => {
+  type CreatePlanInput = Parameters<PlanStore['createPlan']>[0];
+
+  function insertPlan(input: CreatePlanInput): SavedPlan {
+    return db.transaction((tx) => {
+      const current = tx
+        .select()
+        .from(testPlans)
+        .where(and(eq(testPlans.targetId, input.targetId), ne(testPlans.status, 'superseded')))
+        .orderBy(desc(testPlans.id))
+        .get();
+      const replaceable = current === undefined || current.status === 'awaiting_review';
+      if (!replaceable || (current?.id ?? null) !== input.replacesPlanId) {
+        throw new PlanConflictError();
+      }
+      if (current) {
         tx.update(testPlans)
           .set({ status: 'superseded' })
-          .where(and(eq(testPlans.targetId, input.targetId), ne(testPlans.status, 'superseded')))
+          .where(eq(testPlans.id, current.id))
           .run();
+      }
 
-        const planRow = tx
-          .insert(testPlans)
-          .values({
-            targetId: input.targetId,
-            runId: input.runId,
-            status: 'awaiting_review',
-            generatedTestCases: input.testCases,
-            createdAt: new Date(),
-          })
-          .returning()
-          .get();
+      const planRow = tx
+        .insert(testPlans)
+        .values({
+          targetId: input.targetId,
+          runId: input.runId,
+          status: 'awaiting_review',
+          generatedTestCases: input.testCases,
+          createdAt: new Date(),
+        })
+        .returning()
+        .get();
 
-        const caseRows =
-          input.testCases.length === 0
-            ? []
-            : tx
-                .insert(testCases)
-                .values(
-                  input.testCases.map((draft, position) => ({
-                    ...draft,
-                    planId: planRow.id,
-                    position,
-                    provenance: 'generated' as const,
-                  })),
-                )
-                .returning()
-                .all();
+      const caseRows =
+        input.testCases.length === 0
+          ? []
+          : tx
+              .insert(testCases)
+              .values(
+                input.testCases.map((draft, position) => ({
+                  ...draft,
+                  planId: planRow.id,
+                  position,
+                  provenance: 'generated' as const,
+                })),
+              )
+              .returning()
+              .all();
 
-        return toSavedPlan(planRow, caseRows);
-      });
+      return toSavedPlan(planRow, caseRows);
+    });
+  }
+
+  const planStore: PlanStore = {
+    createPlan(input) {
+      try {
+        return insertPlan(input);
+      } catch (error) {
+        if ((error as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') {
+          throw new PlanConflictError();
+        }
+        throw error;
+      }
     },
 
     findCurrentPlan(targetId) {
@@ -275,6 +313,7 @@ export function createDatabase(options: { path?: string } = {}): DatabaseHandle 
         .select()
         .from(testPlans)
         .where(and(eq(testPlans.targetId, targetId), ne(testPlans.status, 'superseded')))
+        .orderBy(desc(testPlans.id))
         .get();
       if (!planRow) {
         return null;
@@ -317,8 +356,29 @@ export function createDatabase(options: { path?: string } = {}): DatabaseHandle 
       return rows.length > 0;
     },
 
-    markApproved(planId) {
-      db.update(testPlans).set({ status: 'approved' }).where(eq(testPlans.id, planId)).run();
+    beginApproval(planId) {
+      return (
+        db
+          .update(testPlans)
+          .set({ status: 'approving' })
+          .where(and(eq(testPlans.id, planId), eq(testPlans.status, 'awaiting_review')))
+          .returning()
+          .all().length > 0
+      );
+    },
+
+    completeApproval(planId) {
+      db.update(testPlans)
+        .set({ status: 'approved' })
+        .where(and(eq(testPlans.id, planId), eq(testPlans.status, 'approving')))
+        .run();
+    },
+
+    abandonApproval(planId) {
+      db.update(testPlans)
+        .set({ status: 'awaiting_review' })
+        .where(and(eq(testPlans.id, planId), eq(testPlans.status, 'approving')))
+        .run();
     },
   };
 

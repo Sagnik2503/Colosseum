@@ -110,8 +110,8 @@ export function TestPlan({
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.listStrategies(), api.getPlan(target.id)]).then(
-      ([strategyResult, planResult]) => {
+    Promise.all([api.listStrategies(), api.getPlan(target.id)])
+      .then(([strategyResult, planResult]) => {
         if (cancelled) {
           return;
         }
@@ -124,14 +124,19 @@ export function TestPlan({
         if (planResult.ok) {
           applyPlan(planResult.data.plan);
           setPhase('ready');
-        } else if (planResult.status === 404) {
+        } else if (planResult.code === 'no_plan') {
           setPhase('empty');
         } else {
           setMessage(planResult.message);
           setPhase('load-failed');
         }
-      },
-    );
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setMessage('The test plan could not be loaded. Check your connection, then try again.');
+          setPhase('load-failed');
+        }
+      });
     return () => {
       cancelled = true;
     };

@@ -83,24 +83,43 @@ export function createAgentTestGenerator(mastra: TestGenerationAgentSource): Tes
   );
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export function createTestGenerator(callModel: ModelCall): TestGenerator {
+  async function attempt(
+    prompt: string,
+    input: TestGenerationInput,
+  ): Promise<{ testCases: TestCaseDraft[] } | { errors: string[] }> {
+    let output: unknown;
+    try {
+      output = await callModel(prompt);
+    } catch (error) {
+      return { errors: [`The model call failed: ${errorMessage(error)}`] };
+    }
+    const errors = findErrors(output, input);
+    return errors.length === 0
+      ? { testCases: TestGenerationOutputSchema.parse(output).testCases }
+      : { errors };
+  }
+
   return {
     async generate(input) {
       const prompt = buildPrompt(input);
-      const first = await callModel(prompt);
-      const firstErrors = findErrors(first, input);
-      if (firstErrors.length === 0) {
-        return TestGenerationOutputSchema.parse(first).testCases;
+      const first = await attempt(prompt, input);
+      if ('testCases' in first) {
+        return first.testCases;
       }
 
-      const second = await callModel(
-        `${prompt}\n\nYour previous answer was rejected for these reasons. Fix them:\n${firstErrors.join('\n')}`,
+      const second = await attempt(
+        `${prompt}\n\nYour previous answer was rejected for these reasons. Fix them:\n${first.errors.join('\n')}`,
+        input,
       );
-      const secondErrors = findErrors(second, input);
-      if (secondErrors.length > 0) {
-        throw new Error(`Test generation failed validation: ${secondErrors.join('; ')}`);
+      if ('errors' in second) {
+        throw new Error(`Test generation failed validation: ${second.errors.join('; ')}`);
       }
-      return TestGenerationOutputSchema.parse(second).testCases;
+      return second.testCases;
     },
   };
 }

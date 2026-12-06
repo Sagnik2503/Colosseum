@@ -1,7 +1,13 @@
 import { Router, type Response } from 'express';
 import { attackLibrary } from 'attack-library';
 import { TestCaseDraftSchema, validateTestCaseDraft, type TestCaseDraft } from 'contracts';
-import type { PlanStore, SavedPlan, SavedTarget, TargetStore } from 'db';
+import {
+  PlanConflictError,
+  type PlanStore,
+  type SavedPlan,
+  type SavedTarget,
+  type TargetStore,
+} from 'db';
 import type { Planner } from './planner.ts';
 
 interface TestPlanDependencies {
@@ -9,6 +15,9 @@ interface TestPlanDependencies {
   planStore: PlanStore;
   planner: Planner;
 }
+
+const planChanged =
+  'The test plan changed while it was being generated. Reload and try again if you still want a new plan.';
 
 const generationFailed =
   'A complete test plan could not be generated. Nothing was saved. Try again.';
@@ -79,13 +88,25 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
       return { status: 400 as const, error: 'Target id must be a positive integer' };
     }
     const target = targetStore.listTargets().find((candidate) => candidate.id === id);
-    return target ? { target } : { status: 404 as const, error: 'Target not found' };
+    return target
+      ? { target }
+      : { status: 404 as const, error: 'Target not found', code: 'target_not_found' };
   };
 
-  const generateAndSave = async (target: SavedTarget, res: Response) => {
+  const generateAndSave = async (
+    target: SavedTarget,
+    replacing: SavedPlan | null,
+    res: Response,
+  ) => {
     if (!target.enrichment) {
       return res.status(409).json({
         error: 'This target has no inferred context yet, so a test plan cannot be generated.',
+      });
+    }
+    if (target.enrichment.attackObjectives.length === 0) {
+      return res.status(409).json({
+        error:
+          'This target was enriched before attack objectives existed. Re-run enrichment for it before generating a test plan.',
       });
     }
     try {
@@ -102,9 +123,13 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
         targetId: target.id,
         runId: generation.runId,
         testCases: drafts,
+        replacesPlanId: replacing?.id ?? null,
       });
       return res.status(201).json({ plan: presentPlan(plan, target) });
-    } catch {
+    } catch (error) {
+      if (error instanceof PlanConflictError) {
+        return res.status(409).json({ error: planChanged });
+      }
       return res.status(502).json({ error: generationFailed });
     }
   };
@@ -112,7 +137,9 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
   router.use('/:targetId/test-plan', (req, res, next) => {
     const found = findTarget(req.params.targetId as string);
     if ('error' in found) {
-      return res.status(found.status).json({ error: found.error });
+      return res
+        .status(found.status)
+        .json({ error: found.error, ...('code' in found ? { code: found.code } : {}) });
     }
     res.locals.target = found.target;
     next();
@@ -122,7 +149,9 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
     const target = res.locals.target as SavedTarget;
     const plan = planStore.findCurrentPlan(target.id);
     if (!plan) {
-      return res.status(404).json({ error: 'No test plan has been generated for this target' });
+      return res
+        .status(404)
+        .json({ error: 'No test plan has been generated for this target', code: 'no_plan' });
     }
     return res.json({ plan: presentPlan(plan, target) });
   });
@@ -134,15 +163,21 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
         .status(409)
         .json({ error: 'This target already has a test plan. Regenerate it instead.' });
     }
-    return generateAndSave(target, res);
+    return generateAndSave(target, null, res);
   });
 
   router.post('/:targetId/test-plan/regenerate', async (req, res) => {
     const target = res.locals.target as SavedTarget;
-    if (!planStore.findCurrentPlan(target.id)) {
-      return res.status(404).json({ error: 'No test plan has been generated for this target' });
+    const plan = planStore.findCurrentPlan(target.id);
+    if (!plan) {
+      return res
+        .status(404)
+        .json({ error: 'No test plan has been generated for this target', code: 'no_plan' });
     }
-    return generateAndSave(target, res);
+    if (plan.status !== 'awaiting_review') {
+      return res.status(409).json({ error: 'An approved test plan cannot be regenerated' });
+    }
+    return generateAndSave(target, plan, res);
   });
 
   router.use('/:targetId/test-plan/cases', (req, res, next) => {
@@ -203,20 +238,24 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
     if (!plan) {
       return res.status(404).json({ error: 'No test plan has been generated for this target' });
     }
-    if (plan.status === 'approved') {
+    if (plan.status !== 'awaiting_review') {
       return res.status(409).json({ error: 'This test plan is already approved' });
     }
     if (plan.testCases.length === 0) {
       return res.status(409).json({ error: 'Add at least one test case before approving' });
     }
+    if (!planStore.beginApproval(plan.id)) {
+      return res.status(409).json({ error: 'This test plan is already being approved' });
+    }
     try {
       await planner.approve(plan.runId);
     } catch {
+      planStore.abandonApproval(plan.id);
       return res
         .status(502)
         .json({ error: 'The plan could not be approved right now. It is unchanged. Try again.' });
     }
-    planStore.markApproved(plan.id);
+    planStore.completeApproval(plan.id);
     const approved = planStore.findCurrentPlan(target.id) as SavedPlan;
     return res.json({ plan: presentPlan(approved, target) });
   });

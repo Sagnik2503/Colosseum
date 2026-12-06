@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `test_plans_one_current_per_target` ON `test_plans` (`target_id`) WHERE "test_plans"."status" != 'superseded';

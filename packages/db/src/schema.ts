@@ -1,4 +1,5 @@
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import type { TestCaseDraft } from 'contracts';
 
 export const targets = sqliteTable('targets', {
@@ -39,18 +40,28 @@ export const targetEnrichments = sqliteTable('target_enrichments', {
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });
 
-export const testPlans = sqliteTable('test_plans', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  targetId: integer('target_id')
-    .notNull()
-    .references(() => targets.id),
-  runId: text('run_id').notNull(),
-  status: text('status', { enum: ['awaiting_review', 'approved', 'superseded'] }).notNull(),
-  generatedTestCases: text('generated_test_cases', { mode: 'json' })
-    .$type<TestCaseDraft[]>()
-    .notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-});
+export const testPlans = sqliteTable(
+  'test_plans',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    targetId: integer('target_id')
+      .notNull()
+      .references(() => targets.id),
+    runId: text('run_id').notNull(),
+    status: text('status', {
+      enum: ['awaiting_review', 'approving', 'approved', 'superseded'],
+    }).notNull(),
+    generatedTestCases: text('generated_test_cases', { mode: 'json' })
+      .$type<TestCaseDraft[]>()
+      .notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('test_plans_one_current_per_target')
+      .on(table.targetId)
+      .where(sql`${table.status} != 'superseded'`),
+  ],
+);
 
 export const testCases = sqliteTable('test_cases', {
   id: integer('id').primaryKey({ autoIncrement: true }),

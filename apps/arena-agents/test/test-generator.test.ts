@@ -90,6 +90,33 @@ describe('test generator', () => {
     expect(model.prompts).toHaveLength(2);
   });
 
+  it('retries with the error message when the first model call throws', async () => {
+    const prompts: string[] = [];
+    let calls = 0;
+    const call = async (prompt: string) => {
+      prompts.push(prompt);
+      calls += 1;
+      if (calls === 1) {
+        throw new Error('rate limited');
+      }
+      return { testCases: fullCoverage };
+    };
+    const result = await createTestGenerator(call).generate(input);
+    expect(result).toEqual(fullCoverage);
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1]).toContain('rate limited');
+  });
+
+  it('fails visibly when the model call throws twice', async () => {
+    let calls = 0;
+    const call = async () => {
+      calls += 1;
+      throw new Error(`down ${calls}`);
+    };
+    await expect(createTestGenerator(call).generate(input)).rejects.toThrow(/down 2/);
+    expect(calls).toBe(2);
+  });
+
   it('does not retry for soft targets such as too many cases', async () => {
     const many = Array.from({ length: 12 }, (_, index) => draft({ policyIds: [(index % 2) + 1] }));
     const model = stubModel([{ testCases: many }]);

@@ -11,6 +11,28 @@ function rejection(status: number, error: string): ParsedBody<never> {
   };
 }
 
+async function readTextWithin(request: Request, limit: number): Promise<string | null> {
+  if (!request.body) {
+    return '';
+  }
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let received = 0;
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      return text + decoder.decode();
+    }
+    received += value.byteLength;
+    if (received > limit) {
+      await reader.cancel();
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 export async function parseJsonBody<T>(
   request: Request,
   schema: ZodType<T>,
@@ -21,8 +43,8 @@ export async function parseJsonBody<T>(
     return rejection(413, 'Request body is too large');
   }
 
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > limit) {
+  const text = await readTextWithin(request, limit);
+  if (text === null) {
     return rejection(413, 'Request body is too large');
   }
 
