@@ -1,9 +1,16 @@
 import express, { type Express, type Request, type Response } from 'express';
 import { TargetSchema } from 'contracts';
-import type { TargetStore } from 'db';
+import type { PlanStore, TargetStore } from 'db';
 import type { Enricher } from './enricher.ts';
+import type { Planner } from './planner.ts';
+import { createTestPlanRouter } from './test-plans.ts';
 
-export function createApp(store: TargetStore, enricher: Enricher): Express {
+export function createApp(
+  stores: { targetStore: TargetStore; planStore: PlanStore },
+  enricher: Enricher,
+  planner: Planner,
+): Express {
+  const store = stores.targetStore;
   const app = express();
 
   if (process.env.NODE_ENV !== 'test') {
@@ -59,6 +66,11 @@ export function createApp(store: TargetStore, enricher: Enricher): Express {
       });
     }
   });
+
+  app.use(
+    '/targets',
+    createTestPlanRouter({ targetStore: store, planStore: stores.planStore, planner }),
+  );
 
   return app;
 }
