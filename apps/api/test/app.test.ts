@@ -105,6 +105,16 @@ describe('api', () => {
     expect(await res.text()).toBe('hello world');
   });
 
+  test('GET /attack-strategies lists strategy summaries only', async () => {
+    const res = await fetch(`${baseUrl}/attack-strategies`);
+    expect(res.status).toBe(200);
+    const { strategies } = (await res.json()) as { strategies: Array<Record<string, unknown>> };
+    expect(strategies.length).toBeGreaterThan(0);
+    for (const strategy of strategies) {
+      expect(Object.keys(strategy).sort()).toEqual(['id', 'name', 'summary']);
+    }
+  });
+
   test('GET /health returns ok', async () => {
     const res = await fetch(`${baseUrl}/health`);
 

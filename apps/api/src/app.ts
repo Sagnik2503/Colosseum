@@ -1,4 +1,5 @@
 import express, { type Express, type Request, type Response } from 'express';
+import { attackLibrary } from 'attack-library';
 import { TargetSchema } from 'contracts';
 import type { PlanStore, TargetStore } from 'db';
 import type { Enricher } from './enricher.ts';
@@ -33,6 +34,10 @@ export function createApp(
 
   app.get('/health', (req: Request, res: Response) => {
     res.json({ status: 'ok' });
+  });
+
+  app.get('/attack-strategies', (req: Request, res: Response) => {
+    res.json({ strategies: attackLibrary.list() });
   });
 
   app.get('/targets', (req: Request, res: Response) => {
