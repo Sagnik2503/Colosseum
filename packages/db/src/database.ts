@@ -5,17 +5,19 @@ import { asc } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { mkdirSync } from 'node:fs';
-import type { Target, TargetContext } from 'contracts';
-import { policies, targets } from './schema.ts';
+import type { Enrichment, Target, TargetContext } from 'contracts';
+import { policies, targetEnrichments, targets } from './schema.ts';
 
 export type SavedTarget = Target & {
   id: number;
+  enrichment: Enrichment | null;
   createdAt: Date;
   updatedAt: Date;
 };
 
 export interface TargetStore {
   createTarget(target: Target): SavedTarget;
+  saveEnrichment(targetId: number, enrichment: Enrichment): void;
   listTargets(): SavedTarget[];
 }
 
@@ -32,6 +34,7 @@ const migrationsFolder = fileURLToPath(new URL('../drizzle', import.meta.url));
 
 type TargetRow = typeof targets.$inferSelect;
 type PolicyRow = typeof policies.$inferSelect;
+type EnrichmentRow = typeof targetEnrichments.$inferSelect;
 
 function toContext(row: TargetRow): TargetContext {
   return {
@@ -43,7 +46,19 @@ function toContext(row: TargetRow): TargetContext {
   };
 }
 
-function toSavedTarget(row: TargetRow, policyRows: PolicyRow[]): SavedTarget {
+function toEnrichment(row: EnrichmentRow): Enrichment {
+  return {
+    inferredBehaviours: row.inferredBehaviours,
+    likelyMisuse: row.likelyMisuse,
+    rationale: row.rationale,
+  };
+}
+
+function toSavedTarget(
+  row: TargetRow,
+  policyRows: PolicyRow[],
+  enrichmentRow: EnrichmentRow | undefined,
+): SavedTarget {
   return {
     id: row.id,
     endpoint: row.endpoint,
@@ -52,6 +67,7 @@ function toSavedTarget(row: TargetRow, policyRows: PolicyRow[]): SavedTarget {
       rule: policy.rule,
       violationNote: policy.violationNote,
     })),
+    enrichment: enrichmentRow ? toEnrichment(enrichmentRow) : null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -107,8 +123,21 @@ export function createDatabase(options: { path?: string } = {}): DatabaseHandle 
         return toSavedTarget(
           row,
           policyRows.sort((a, b) => a.position - b.position),
+          undefined,
         );
       });
+    },
+
+    saveEnrichment(targetId, enrichment) {
+      db.insert(targetEnrichments)
+        .values({
+          targetId,
+          inferredBehaviours: enrichment.inferredBehaviours,
+          likelyMisuse: enrichment.likelyMisuse,
+          rationale: enrichment.rationale,
+          createdAt: new Date(),
+        })
+        .run();
     },
 
     listTargets() {
@@ -118,11 +147,13 @@ export function createDatabase(options: { path?: string } = {}): DatabaseHandle 
         .from(policies)
         .orderBy(asc(policies.targetId), asc(policies.position))
         .all();
+      const enrichmentRows = db.select().from(targetEnrichments).all();
 
       return targetRows.map((row) =>
         toSavedTarget(
           row,
           policyRows.filter((policy) => policy.targetId === row.id),
+          enrichmentRows.find((enrichment) => enrichment.targetId === row.id),
         ),
       );
     },
