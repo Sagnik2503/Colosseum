@@ -12,6 +12,8 @@ const planner = createHttpPlanner({
 });
 const app = createApp(database, enricher, planner);
 
-app.listen(3000, () => {
-  console.log('API listening on http://localhost:3000');
+const port = Number(process.env.PORT ?? 3000);
+
+app.listen(port, () => {
+  console.log(`API listening on http://localhost:${port}`);
 });
