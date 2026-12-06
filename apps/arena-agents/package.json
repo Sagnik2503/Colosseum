@@ -23,6 +23,7 @@
     "@mastra/libsql": "latest",
     "@mastra/memory": "latest",
     "@mastra/observability": "latest",
+    "attack-library": "workspace:*",
     "contracts": "workspace:*",
     "zod": "^4.5.0"
   },
