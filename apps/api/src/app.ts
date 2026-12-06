@@ -1,8 +1,9 @@
 import express, { type Express, type Request, type Response } from 'express';
 import { TargetSchema } from 'contracts';
 import type { TargetStore } from 'db';
+import type { Enricher } from './enricher.ts';
 
-export function createApp(store: TargetStore): Express {
+export function createApp(store: TargetStore, enricher: Enricher): Express {
   const app = express();
 
   if (process.env.NODE_ENV !== 'test') {
@@ -31,7 +32,7 @@ export function createApp(store: TargetStore): Express {
     res.json({ targets: store.listTargets() });
   });
 
-  app.post('/targets', (req: Request, res: Response) => {
+  app.post('/targets', async (req: Request, res: Response) => {
     const result = TargetSchema.safeParse(req.body);
 
     if (!result.success) {
@@ -44,7 +45,19 @@ export function createApp(store: TargetStore): Express {
       });
     }
 
-    return res.status(201).json({ target: store.createTarget(result.data) });
+    const target = store.createTarget(result.data);
+
+    try {
+      const enrichment = await enricher.enrich(result.data);
+      store.saveEnrichment(target.id, enrichment);
+      return res.status(201).json({ target: { ...target, enrichment } });
+    } catch {
+      return res.status(201).json({
+        target: { ...target, enrichment: null },
+        enrichmentError:
+          'The target was saved, but inferred context is unavailable right now. Try again later.',
+      });
+    }
   });
 
   return app;

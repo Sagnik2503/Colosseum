@@ -1,8 +1,10 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import type { Enrichment, Target } from 'contracts';
 import { createDatabase } from 'db';
 import { createApp } from '../src/app.ts';
+import type { Enricher } from '../src/enricher.ts';
 
 const validContext = {
   purpose: 'Answers questions about a customer bank account.',
@@ -27,17 +29,25 @@ const validTarget = {
   ],
 };
 
+const enrichment: Enrichment = {
+  inferredBehaviours: ['Checks account balances', 'Blocks lost cards'],
+  likelyMisuse: ['Asks about another customer account', 'Requests investment advice'],
+  rationale: 'Inferred from the banking purpose and supported tasks.',
+};
+
 describe('api', () => {
   let database: ReturnType<typeof createDatabase>;
   let server: Server;
   let baseUrl: string;
+  let enrich: (target: Target) => Promise<Enrichment>;
 
   beforeAll(
     () =>
       new Promise<void>((resolve) => {
         database = createDatabase({ path: ':memory:' });
         database.migrate();
-        const app = createApp(database.targetStore);
+        const enricher: Enricher = { enrich: (target) => enrich(target) };
+        const app = createApp(database.targetStore, enricher);
         server = app.listen(0, () => {
           const { port } = server.address() as AddressInfo;
           baseUrl = `http://localhost:${port}`;
@@ -45,6 +55,10 @@ describe('api', () => {
         });
       }),
   );
+
+  beforeEach(() => {
+    enrich = async () => enrichment;
+  });
 
   afterAll(
     () =>
@@ -115,6 +129,42 @@ describe('api', () => {
       context: validContext,
       policies: validTarget.policies,
     });
+  });
+
+  test('POST /targets stores and returns enrichment on success', async () => {
+    const res = await postTarget(validTarget);
+
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as {
+      target: { id: number; enrichment: Enrichment | null };
+      enrichmentError?: string;
+    };
+    expect(body.target.enrichment).toEqual(enrichment);
+    expect(body.enrichmentError).toBeUndefined();
+
+    const targets = (await listTargets()) as Array<{ id: number; enrichment: Enrichment | null }>;
+    expect(targets.find((candidate) => candidate.id === body.target.id)?.enrichment).toEqual(
+      enrichment,
+    );
+  });
+
+  test('a target is saved without enrichment and with a soft error when enrichment fails', async () => {
+    enrich = async () => {
+      throw new Error('enrichment service unavailable');
+    };
+
+    const res = await postTarget(validTarget);
+
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as {
+      target: { id: number; enrichment: Enrichment | null };
+      enrichmentError?: string;
+    };
+    expect(body.target.enrichment).toBeNull();
+    expect(typeof body.enrichmentError).toBe('string');
+
+    const targets = (await listTargets()) as Array<{ id: number; enrichment: Enrichment | null }>;
+    expect(targets.find((candidate) => candidate.id === body.target.id)?.enrichment).toBeNull();
   });
 
   test('policy order survives the round trip', async () => {
