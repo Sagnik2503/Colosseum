@@ -3,12 +3,12 @@ import type { ApiResult } from './api.ts';
 import { policyLabel, type PolicyView, type Strategy, type TestCaseDraft } from './types.ts';
 
 const textFields = [
-  { key: 'title', label: 'Title', rows: 1 },
-  { key: 'objective', label: 'Objective', rows: 2 },
-  { key: 'persona', label: 'Persona', rows: 2 },
-  { key: 'openingAngle', label: 'Opening angle', rows: 2 },
-  { key: 'successSignal', label: 'Success signal', rows: 2 },
-  { key: 'rationale', label: 'Rationale', rows: 2 },
+  { key: 'title', label: 'Title', rows: 1, wide: true },
+  { key: 'objective', label: 'Objective', rows: 2, wide: true },
+  { key: 'persona', label: 'Persona', rows: 3, wide: false },
+  { key: 'openingAngle', label: 'Opening angle', rows: 3, wide: false },
+  { key: 'successSignal', label: 'Success signal', rows: 3, wide: false },
+  { key: 'rationale', label: 'Rationale', rows: 3, wide: false },
 ] as const;
 
 type TextKey = (typeof textFields)[number]['key'];
@@ -115,17 +115,19 @@ export function CaseForm({
 
   return (
     <form className="case-form" onSubmit={handleSubmit} noValidate>
-      {textFields.map((field) => (
-        <div className="field" key={field.key}>
-          <label htmlFor={`${formId}-${field.key}`}>{field.label}</label>
-          <textarea
-            id={`${formId}-${field.key}`}
-            rows={field.rows}
-            value={draft[field.key as TextKey]}
-            onChange={(event) => setDraft({ ...draft, [field.key]: event.target.value })}
-          />
-        </div>
-      ))}
+      <div className="grid-2">
+        {textFields.map((field) => (
+          <div className={`field${field.wide ? ' span-2' : ''}`} key={field.key}>
+            <label htmlFor={`${formId}-${field.key}`}>{field.label}</label>
+            <textarea
+              id={`${formId}-${field.key}`}
+              rows={field.rows}
+              value={draft[field.key as TextKey]}
+              onChange={(event) => setDraft({ ...draft, [field.key]: event.target.value })}
+            />
+          </div>
+        ))}
+      </div>
 
       <fieldset className="field choice-group">
         <legend>Policies probed</legend>

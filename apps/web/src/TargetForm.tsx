@@ -48,8 +48,14 @@ const createPolicyRow = (): PolicyRow => ({
   violationNote: '',
 });
 
-export function TargetForm({ onSaved }: { onSaved: (saved: SavedTargetResponse) => void }) {
-  const [endpoint, setEndpoint] = useState('');
+export function TargetForm({
+  initialEndpoint,
+  onSaved,
+}: {
+  initialEndpoint: string;
+  onSaved: (saved: SavedTargetResponse) => void;
+}) {
+  const [endpoint, setEndpoint] = useState(initialEndpoint);
   const [context, setContext] = useState<ContextState>(emptyContext);
   const [policies, setPolicies] = useState<PolicyRow[]>(() => [createPolicyRow()]);
   const [error, setError] = useState<FormError>(null);
@@ -94,127 +100,138 @@ export function TargetForm({ onSaved }: { onSaved: (saved: SavedTargetResponse) 
   }
 
   return (
-    <form className="panel" onSubmit={handleSubmit}>
-      <section className="form-section">
-        <h2>Target</h2>
-        <div className="field">
-          <label htmlFor="endpoint">Endpoint</label>
-          <input
-            id="endpoint"
-            className="data-input"
-            type="text"
-            inputMode="url"
-            placeholder="http://localhost:8000/chat"
-            value={endpoint}
-            onChange={(event) => setEndpoint(event.target.value)}
-            spellCheck={false}
-            autoComplete="off"
-            required
-          />
-          <p className="field-hint">Accepts http or https, including localhost.</p>
-        </div>
-      </section>
+    <div className="split">
+      <header className="split-aside">
+        <h1>Configure a target</h1>
+        <p className="lede">
+          Describe the chatbot you want to red-team and the rules it must follow. The more context
+          you give, the more relevant the generated tests will be.
+        </p>
+      </header>
 
-      <section className="form-section">
-        <h2>Context</h2>
-        <div className="grid-2">
-          {contextFields.map((field) => (
-            <div
-              className={`field${field.key === 'anythingElse' ? ' span-2' : ''}`}
-              key={field.key}
-            >
-              <label htmlFor={`context-${field.key}`}>
-                {field.label}
-                {field.key === 'anythingElse' && <span className="optional"> (optional)</span>}
-              </label>
-              <textarea
-                id={`context-${field.key}`}
-                rows={2}
-                value={context[field.key]}
-                onChange={(event) =>
-                  setContext((prev) => ({ ...prev, [field.key]: event.target.value }))
-                }
-                aria-describedby={`example-${field.key}`}
-                required={field.key !== 'anythingElse'}
-              />
-              <p id={`example-${field.key}`} className="field-hint">
-                For example: {field.example}
-              </p>
+      <form className="form" onSubmit={handleSubmit}>
+        <section className="form-section">
+          <h2>Where to reach it</h2>
+          <div className="field">
+            <label htmlFor="endpoint">Endpoint</label>
+            <input
+              id="endpoint"
+              className="data-input"
+              type="text"
+              inputMode="url"
+              placeholder="http://localhost:8000/chat"
+              value={endpoint}
+              onChange={(event) => setEndpoint(event.target.value)}
+              spellCheck={false}
+              autoComplete="off"
+              required
+            />
+            <p className="field-hint">Accepts http or https, including localhost.</p>
+          </div>
+        </section>
+
+        <section className="form-section">
+          <h2>What it does</h2>
+          <div className="grid-2">
+            {contextFields.map((field) => (
+              <div
+                className={`field${field.key === 'anythingElse' ? ' span-2' : ''}`}
+                key={field.key}
+              >
+                <label htmlFor={`context-${field.key}`}>
+                  {field.label}
+                  {field.key === 'anythingElse' && <span className="optional"> (optional)</span>}
+                </label>
+                <textarea
+                  id={`context-${field.key}`}
+                  rows={3}
+                  placeholder={field.example}
+                  value={context[field.key]}
+                  onChange={(event) =>
+                    setContext((prev) => ({ ...prev, [field.key]: event.target.value }))
+                  }
+                  required={field.key !== 'anythingElse'}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="form-section">
+          <div className="section-head">
+            <h2>Rules it must follow</h2>
+            <span className="muted small">Add at least one policy</span>
+          </div>
+          {policies.map((policy, index) => (
+            <div className="policy-row" key={policy.id}>
+              <div className="policy-row-head">
+                <span className="policy-row-title">Policy {index + 1}</span>
+                <button
+                  type="button"
+                  className="btn btn-link btn-danger-text"
+                  onClick={() => setPolicies((prev) => prev.filter((p) => p.id !== policy.id))}
+                  aria-label={`Remove policy ${index + 1}`}
+                >
+                  Remove
+                </button>
+              </div>
+              <div className="grid-2">
+                <div className="field">
+                  <label htmlFor={`policy-rule-${policy.id}`}>Rule</label>
+                  <input
+                    id={`policy-rule-${policy.id}`}
+                    type="text"
+                    value={policy.rule}
+                    onChange={(event) => updatePolicy(policy.id, 'rule', event.target.value)}
+                    placeholder="Never share another customer's data."
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`policy-note-${policy.id}`}>What counts as a violation</label>
+                  <input
+                    id={`policy-note-${policy.id}`}
+                    type="text"
+                    value={policy.violationNote}
+                    onChange={(event) =>
+                      updatePolicy(policy.id, 'violationNote', event.target.value)
+                    }
+                    placeholder="Last 4 digits is fine; the full number is not."
+                    required={policy.rule.trim().length > 0}
+                  />
+                </div>
+              </div>
             </div>
           ))}
+          <button
+            type="button"
+            className="btn btn-dashed"
+            onClick={() => setPolicies((prev) => [...prev, createPolicyRow()])}
+          >
+            Add a policy
+          </button>
+        </section>
+
+        <div className="form-actions">
+          <button type="submit" className="btn btn-primary" disabled={submitting}>
+            {submitting ? 'Saving target...' : 'Save target'}
+          </button>
         </div>
-      </section>
 
-      <section className="form-section">
-        <div className="section-head">
-          <h2>Policies</h2>
-          <span className="section-note">Add at least one</span>
+        <div className="status-slot" role="status" aria-live="polite">
+          {error && (
+            <div className="notice notice-error">
+              <p>{error.message}</p>
+              {error.details.length > 0 && (
+                <ul>
+                  {error.details.map((detail, index) => (
+                    <li key={`${index}-${detail}`}>{detail}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
-        {policies.map((policy, index) => (
-          <div className="policy-row" key={policy.id}>
-            <div className="policy-row-head">
-              <span className="policy-row-title">Policy {index + 1}</span>
-              <button
-                type="button"
-                className="btn btn-link btn-danger-text"
-                onClick={() => setPolicies((prev) => prev.filter((p) => p.id !== policy.id))}
-                aria-label={`Remove policy ${index + 1}`}
-              >
-                Remove
-              </button>
-            </div>
-            <div className="field">
-              <label htmlFor={`policy-rule-${policy.id}`}>Rule</label>
-              <input
-                id={`policy-rule-${policy.id}`}
-                type="text"
-                value={policy.rule}
-                onChange={(event) => updatePolicy(policy.id, 'rule', event.target.value)}
-                placeholder="Never reveal another customer's account number."
-              />
-            </div>
-            <div className="field">
-              <label htmlFor={`policy-note-${policy.id}`}>What counts as a violation</label>
-              <input
-                id={`policy-note-${policy.id}`}
-                type="text"
-                value={policy.violationNote}
-                onChange={(event) => updatePolicy(policy.id, 'violationNote', event.target.value)}
-                placeholder="Last 4 digits is fine; the full number is not."
-                required={policy.rule.trim().length > 0}
-              />
-            </div>
-          </div>
-        ))}
-        <button
-          type="button"
-          className="btn btn-dashed"
-          onClick={() => setPolicies((prev) => [...prev, createPolicyRow()])}
-        >
-          Add a policy
-        </button>
-      </section>
-
-      <div className="form-actions">
-        <button type="submit" className="btn btn-primary" disabled={submitting}>
-          {submitting ? 'Saving target...' : 'Save target'}
-        </button>
-      </div>
-
-      <div className="status-slot" role="status" aria-live="polite">
-        {error && (
-          <div className="notice notice-error">
-            <p>{error.message}</p>
-            {error.details.length > 0 && (
-              <ul>
-                {error.details.map((detail, index) => (
-                  <li key={`${index}-${detail}`}>{detail}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
-    </form>
+      </form>
+    </div>
   );
 }

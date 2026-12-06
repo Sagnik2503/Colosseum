@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import './App.css';
 import { api } from './api.ts';
+import { Landing } from './Landing.tsx';
+import { ReviewPage } from './ReviewPage.tsx';
 import { StageRail } from './StageRail.tsx';
 import { TargetForm } from './TargetForm.tsx';
-import { TargetSummary } from './TargetSummary.tsx';
 import { TestPlan } from './TestPlan.tsx';
-import type { Stage, TargetView } from './types.ts';
+import type { Page, Stage, TargetView } from './types.ts';
 
 function App() {
   const [target, setTarget] = useState<TargetView | null>(null);
   const [enrichmentNote, setEnrichmentNote] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(true);
   const [approved, setApproved] = useState(false);
+  const [page, setPage] = useState<Page>('plan');
+  const [startEndpoint, setStartEndpoint] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,48 +36,75 @@ function App() {
     setTarget(null);
     setEnrichmentNote(null);
     setApproved(false);
+    setStartEndpoint(null);
   }, []);
 
-  const stage: Stage = !target ? 'target' : approved ? 'attacks' : 'test-plan';
+  const stage: Stage = !target
+    ? 'target'
+    : page === 'review'
+      ? 'review'
+      : approved
+        ? 'attacks'
+        : 'test-plan';
+
+  const view = !target ? (startEndpoint === null ? 'landing' : 'form') : page;
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [view]);
+
+  const reachable: Stage[] = target ? ['target', 'review', 'test-plan'] : [];
+
+  function selectStage(next: Stage) {
+    if (next === 'target' || next === 'review') {
+      setPage('review');
+    } else if (next === 'test-plan') {
+      setPage('plan');
+    }
+  }
 
   return (
     <div className="shell">
       <header className="topbar">
-        <span className="wordmark">
-          <span className="mark" aria-hidden="true" />
-          Colosseum
-        </span>
-        <StageRail current={stage} />
+        <span className="wordmark">Colosseum</span>
+        {(target || startEndpoint !== null) && (
+          <StageRail current={stage} reachable={reachable} onSelect={selectStage} />
+        )}
       </header>
 
       <main className="content">
-        <div className="page-intro">
-          <h1>{target ? 'Review the test plan' : 'Configure a target'}</h1>
-          <p className="lede">
-            {target
-              ? 'Check what Colosseum plans to attack, fix anything that looks wrong, then approve the plan.'
-              : 'Describe the chatbot you want to red-team and the rules it must follow. The more context you give, the more relevant the generated tests will be.'}
-          </p>
-        </div>
+        <div className="page" key={view}>
+          {restoring && <p className="muted">Loading...</p>}
 
-        {restoring && <p className="muted">Loading...</p>}
+          {!restoring && !target && startEndpoint === null && (
+            <Landing onStart={setStartEndpoint} />
+          )}
 
-        {!restoring && !target && (
-          <TargetForm
-            onSaved={(saved) => {
-              setTarget(saved.target);
-              setEnrichmentNote(saved.enrichmentError ?? null);
-              setApproved(false);
-            }}
-          />
-        )}
+          {!restoring && !target && startEndpoint !== null && (
+            <TargetForm
+              initialEndpoint={startEndpoint}
+              onSaved={(saved) => {
+                setTarget(saved.target);
+                setEnrichmentNote(saved.enrichmentError ?? null);
+                setApproved(false);
+                setPage('review');
+              }}
+            />
+          )}
 
-        {target && (
-          <>
-            <TargetSummary target={target} enrichmentNote={enrichmentNote} onReset={reset} />
+          {target && page === 'review' && (
+            <ReviewPage
+              target={target}
+              enrichmentNote={enrichmentNote}
+              onReset={reset}
+              onContinue={() => setPage('plan')}
+            />
+          )}
+
+          {target && page === 'plan' && (
             <TestPlan key={target.id} target={target} onApproved={setApproved} />
-          </>
-        )}
+          )}
+        </div>
       </main>
     </div>
   );

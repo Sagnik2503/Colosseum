@@ -1,24 +1,24 @@
 :root {
-  --ground: #161311;
-  --surface: #211d19;
-  --surface-raised: #2a2620;
-  --sand: #eae1d0;
-  --sand-dim: #9c9384;
-  --line: #3a342c;
-  --target: #5bb7c9;
-  --attacker: #e0503f;
+  --ground: #151311;
+  --surface: #1e1b17;
+  --surface-raised: #282420;
+  --sand: #ebe3d3;
+  --sand-dim: #a0978a;
+  --line: #36312a;
+  --target: #62b8c8;
+  --attacker: #e8624f;
   --brass: #d8a846;
   --brass-ink: #1a1512;
-  --win: #8fbf6a;
+  --win: #94c274;
 
-  --display: 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif;
-  --sans: 'Barlow', 'Helvetica Neue', system-ui, sans-serif;
-  --mono: 'IBM Plex Mono', 'SF Mono', ui-monospace, monospace;
+  --sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --serif: 'Source Serif 4', Georgia, serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   font-family: var(--sans);
   color: var(--sand);
   background: var(--ground);
-  line-height: 1.6;
+  line-height: 1.55;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -34,9 +34,7 @@
 body {
   margin: 0;
   min-height: 100svh;
-  background:
-    radial-gradient(1100px 520px at 50% -12%, rgba(216, 168, 70, 0.1), transparent 62%),
-    var(--ground);
+  background: var(--ground);
 }
 
 #root {
