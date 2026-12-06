@@ -9,13 +9,18 @@ import {
   SensitiveDataFilter,
 } from '@mastra/observability';
 import { agent } from './agents/agent';
+import { enrichmentAgent } from './agents/enrichment';
+import { enrichRoute } from './routes/enrich';
 import { startScheduleTool, stopScheduleTool } from './tools/schedule-tools';
 
 export const mastra = new Mastra({
   bundler: {
     externals: ['@duckdb/node-bindings'],
   },
-  agents: { agent },
+  server: {
+    apiRoutes: [enrichRoute],
+  },
+  agents: { agent, enrichment: enrichmentAgent },
   tools: { startScheduleTool, stopScheduleTool },
   storage: new MastraCompositeStore({
     id: 'composite-storage',
