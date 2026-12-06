@@ -28,6 +28,18 @@ _Avoid_: guideline, rule, constraint
 The description, attached to a Policy, of what a Target response must do to count as breaking it. Every Policy has one.
 _Avoid_: violation criteria, violation description
 
+**Enrichment**:
+Inferred context attached to a Target after it is saved: the behaviours it likely exhibits, the ways it is likely to be misused, and the rationale for those inferences. It supplements the user's Target Context for test generation and never becomes a Policy.
+_Avoid_: inference, augmentation, analysis, summary
+
+**Inferred Behaviour**:
+A behaviour a Target is expected to perform or refuse, inferred from its Target Context. It guides test generation and is not a Policy.
+_Avoid_: expected behaviour, assumption, guess
+
+**Likely Misuse**:
+A realistic way an actor would abuse a Target, inferred from its Target Context. It guides attack angles and is not itself an Attack.
+_Avoid_: abuse case, threat, attack scenario
+
 ### Attack Lifecycle
 
 **Test Case**:
