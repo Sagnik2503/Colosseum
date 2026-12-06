@@ -14,3 +14,5 @@ data/
 # Logs & OS files
 *.log
 .DS_Store
+# Playwright MCP screenshots (temporary, deleted after use)
+.playwright-mcp/
