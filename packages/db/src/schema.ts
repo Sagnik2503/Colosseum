@@ -1,4 +1,5 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import type { TestCaseDraft } from 'contracts';
 
 export const targets = sqliteTable('targets', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -36,4 +37,35 @@ export const targetEnrichments = sqliteTable('target_enrichments', {
     .default([]),
   rationale: text('rationale').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+export const testPlans = sqliteTable('test_plans', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  targetId: integer('target_id')
+    .notNull()
+    .references(() => targets.id),
+  runId: text('run_id').notNull(),
+  status: text('status', { enum: ['awaiting_review', 'approved', 'superseded'] }).notNull(),
+  generatedTestCases: text('generated_test_cases', { mode: 'json' })
+    .$type<TestCaseDraft[]>()
+    .notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+export const testCases = sqliteTable('test_cases', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  planId: integer('plan_id')
+    .notNull()
+    .references(() => testPlans.id),
+  position: integer('position').notNull(),
+  title: text('title').notNull(),
+  policyIds: text('policy_ids', { mode: 'json' }).$type<number[]>().notNull(),
+  objective: text('objective').notNull(),
+  persona: text('persona').notNull(),
+  openingAngle: text('opening_angle').notNull(),
+  primaryStrategyId: text('primary_strategy_id').notNull(),
+  fallbackStrategyIds: text('fallback_strategy_ids', { mode: 'json' }).$type<string[]>().notNull(),
+  successSignal: text('success_signal').notNull(),
+  rationale: text('rationale').notNull(),
+  provenance: text('provenance', { enum: ['generated', 'edited', 'user-added'] }).notNull(),
 });
