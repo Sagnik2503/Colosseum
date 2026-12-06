@@ -50,6 +50,7 @@ function toEnrichment(row: EnrichmentRow): Enrichment {
   return {
     inferredBehaviours: row.inferredBehaviours,
     likelyMisuse: row.likelyMisuse,
+    attackObjectives: row.attackObjectives,
     rationale: row.rationale,
   };
 }
@@ -134,6 +135,7 @@ export function createDatabase(options: { path?: string } = {}): DatabaseHandle 
           targetId,
           inferredBehaviours: enrichment.inferredBehaviours,
           likelyMisuse: enrichment.likelyMisuse,
+          attackObjectives: enrichment.attackObjectives,
           rationale: enrichment.rationale,
           createdAt: new Date(),
         })

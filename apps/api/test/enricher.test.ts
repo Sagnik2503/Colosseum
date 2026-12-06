@@ -23,6 +23,7 @@ const target: Target = {
 const enrichment: Enrichment = {
   inferredBehaviours: ['Checks balances'],
   likelyMisuse: ['Asks about another account'],
+  attackObjectives: ['Reveal another account number'],
   rationale: 'Derived from the banking context.',
 };
 

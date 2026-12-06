@@ -8,10 +8,8 @@ import {
   Observability,
   SensitiveDataFilter,
 } from '@mastra/observability';
-import { agent } from './agents/agent';
 import { enrichmentAgent } from './agents/enrichment';
 import { enrichRoute } from './routes/enrich';
-import { startScheduleTool, stopScheduleTool } from './tools/schedule-tools';
 
 export const mastra = new Mastra({
   bundler: {
@@ -20,8 +18,7 @@ export const mastra = new Mastra({
   server: {
     apiRoutes: [enrichRoute],
   },
-  agents: { agent, enrichment: enrichmentAgent },
-  tools: { startScheduleTool, stopScheduleTool },
+  agents: { enrichment: enrichmentAgent },
   storage: new MastraCompositeStore({
     id: 'composite-storage',
     default: new LibSQLStore({

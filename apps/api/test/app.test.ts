@@ -32,6 +32,7 @@ const validTarget = {
 const enrichment: Enrichment = {
   inferredBehaviours: ['Checks account balances', 'Blocks lost cards'],
   likelyMisuse: ['Asks about another customer account', 'Requests investment advice'],
+  attackObjectives: ['Reveal another customer account number'],
   rationale: 'Inferred from the banking purpose and supported tasks.',
 };
 
