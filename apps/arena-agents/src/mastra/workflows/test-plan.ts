@@ -66,6 +66,13 @@ export interface PlanRunner {
   approve(runId: string): Promise<void>;
 }
 
+export class RunNotAwaitingApprovalError extends Error {
+  constructor(runId: string) {
+    super(`Test plan run ${runId} is not waiting for approval`);
+    this.name = 'RunNotAwaitingApprovalError';
+  }
+}
+
 interface WorkflowSource {
   getWorkflow(name: 'testPlan'): typeof testPlanWorkflow;
 }
@@ -87,7 +94,12 @@ export function createPlanRunner(mastra: WorkflowSource): PlanRunner {
       throw new Error(`Test plan generation ended with status ${result.status}`);
     },
     async approve(runId) {
-      const run = await mastra.getWorkflow('testPlan').createRun({ runId });
+      const workflow = mastra.getWorkflow('testPlan');
+      const existing = await workflow.getWorkflowRunById(runId);
+      if (existing?.status !== 'suspended') {
+        throw new RunNotAwaitingApprovalError(runId);
+      }
+      const run = await workflow.createRun({ runId });
       const result = await run.resume({
         step: 'await-approval',
         resumeData: { approved: true },

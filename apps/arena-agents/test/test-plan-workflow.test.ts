@@ -3,7 +3,11 @@ import { InMemoryStore } from '@mastra/core/storage';
 import { describe, expect, test, vi } from 'vitest';
 import type { TestCaseDraft } from 'contracts';
 import type { TestGenerator } from '../src/mastra/generation/test-generator';
-import { createPlanRunner, createTestPlanWorkflow } from '../src/mastra/workflows/test-plan';
+import {
+  createPlanRunner,
+  createTestPlanWorkflow,
+  RunNotAwaitingApprovalError,
+} from '../src/mastra/workflows/test-plan';
 
 const request = {
   context: {
@@ -71,7 +75,7 @@ describe('test plan runner', () => {
   test('approving an unknown run fails', async () => {
     const runner = setup({ generate: async () => [draft] });
 
-    await expect(runner.approve('missing')).rejects.toThrow();
+    await expect(runner.approve('missing')).rejects.toBeInstanceOf(RunNotAwaitingApprovalError);
   });
 
   test('generation failure surfaces as an error', async () => {

@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import { RunNotAwaitingApprovalError } from '../src/mastra/workflows/test-plan';
 import { handleApprovePlan, handleGeneratePlan } from '../src/mastra/routes/test-plan';
 
 const planRequest = {
@@ -64,6 +65,16 @@ describe('generate route', () => {
 });
 
 describe('approve route', () => {
+  test('returns 409 for a run that is not waiting for approval', async () => {
+    const runner = fakeRunner();
+    runner.approve.mockRejectedValueOnce(new RunNotAwaitingApprovalError('nope'));
+    const res = await handleApprovePlan(runner, post(JSON.stringify({ runId: 'nope' })));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error: 'That test plan run is not waiting for approval',
+    });
+  });
+
   test('approves the named run', async () => {
     const runner = fakeRunner();
     const res = await handleApprovePlan(runner, post(JSON.stringify({ runId: 'run-1' })));

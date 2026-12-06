@@ -1,6 +1,11 @@
 import { registerApiRoute } from '@mastra/core/server';
 import { z } from 'zod';
-import { createPlanRunner, PlanRequestSchema, type PlanRunner } from '../workflows/test-plan';
+import {
+  createPlanRunner,
+  PlanRequestSchema,
+  RunNotAwaitingApprovalError,
+  type PlanRunner,
+} from '../workflows/test-plan';
 import { parseJsonBody } from './request-body';
 
 const ApproveRequestSchema = z.object({ runId: z.string().min(1) });
@@ -18,7 +23,17 @@ export async function handleApprovePlan(runner: PlanRunner, request: Request): P
   if (!body.ok) {
     return body.response;
   }
-  await runner.approve(body.data.runId);
+  try {
+    await runner.approve(body.data.runId);
+  } catch (error) {
+    if (error instanceof RunNotAwaitingApprovalError) {
+      return Response.json(
+        { error: 'That test plan run is not waiting for approval' },
+        { status: 409 },
+      );
+    }
+    throw error;
+  }
   return Response.json({ approved: true });
 }
 

@@ -1,4 +1,9 @@
-import express, { type Express, type Request, type Response } from 'express';
+import express, {
+  type ErrorRequestHandler,
+  type Express,
+  type Request,
+  type Response,
+} from 'express';
 import { attackLibrary } from 'attack-library';
 import { TargetSchema } from 'contracts';
 import type { PlanStore, TargetStore } from 'db';
@@ -76,6 +81,17 @@ export function createApp(
     '/targets',
     createTestPlanRouter({ targetStore: store, planStore: stores.planStore, planner }),
   );
+
+  const jsonErrors: ErrorRequestHandler = (error, req, res, next) => {
+    if (error?.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: 'Request body must be valid JSON' });
+    }
+    if (error?.type === 'entity.too.large') {
+      return res.status(413).json({ error: 'Request body is too large' });
+    }
+    next(error);
+  };
+  app.use(jsonErrors);
 
   return app;
 }

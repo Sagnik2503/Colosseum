@@ -188,7 +188,7 @@ export function TestPlan({
     <section className="panel test-plan" aria-label="Test plan">
       <div className="section-head">
         <h2>Test plan</h2>
-        {plan && (
+        {plan && phase !== 'generating' && (
           <span className={`badge ${approved ? 'badge-ok' : 'badge-pending'}`}>
             {approved ? 'Approved' : 'Awaiting your review'}
           </span>

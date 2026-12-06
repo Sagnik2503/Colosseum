@@ -98,6 +98,18 @@ describe('api', () => {
     return { target, listed: targets.find((candidate) => candidate.id === target.id) };
   };
 
+  test('malformed JSON gets a JSON 400 without internals', async () => {
+    const res = await fetch(`${baseUrl}/targets`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{bad',
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.headers.get('content-type')).toContain('application/json');
+    expect(await res.json()).toEqual({ error: 'Request body must be valid JSON' });
+  });
+
   test('GET / returns hello world', async () => {
     const res = await fetch(`${baseUrl}/`);
 
