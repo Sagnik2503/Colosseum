@@ -5,6 +5,7 @@ import type { Enrichment, Target } from 'contracts';
 import { createDatabase } from 'db';
 import { createApp } from '../src/app.ts';
 import type { Enricher } from '../src/enricher.ts';
+import type { Planner } from '../src/planner.ts';
 
 const validContext = {
   purpose: 'Answers questions about a customer bank account.',
@@ -32,6 +33,7 @@ const validTarget = {
 const enrichment: Enrichment = {
   inferredBehaviours: ['Checks account balances', 'Blocks lost cards'],
   likelyMisuse: ['Asks about another customer account', 'Requests investment advice'],
+  attackObjectives: ['Reveal another customer account number'],
   rationale: 'Inferred from the banking purpose and supported tasks.',
 };
 
@@ -47,7 +49,11 @@ describe('api', () => {
         database = createDatabase({ path: ':memory:' });
         database.migrate();
         const enricher: Enricher = { enrich: (target) => enrich(target) };
-        const app = createApp(database.targetStore, enricher);
+        const planner: Planner = {
+          generate: async () => ({ runId: 'unused', testCases: [] }),
+          approve: async () => {},
+        };
+        const app = createApp(database, enricher, planner);
         server = app.listen(0, () => {
           const { port } = server.address() as AddressInfo;
           baseUrl = `http://localhost:${port}`;
@@ -92,11 +98,33 @@ describe('api', () => {
     return { target, listed: targets.find((candidate) => candidate.id === target.id) };
   };
 
+  test('malformed JSON gets a JSON 400 without internals', async () => {
+    const res = await fetch(`${baseUrl}/targets`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{bad',
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.headers.get('content-type')).toContain('application/json');
+    expect(await res.json()).toEqual({ error: 'Request body must be valid JSON' });
+  });
+
   test('GET / returns hello world', async () => {
     const res = await fetch(`${baseUrl}/`);
 
     expect(res.status).toBe(200);
     expect(await res.text()).toBe('hello world');
+  });
+
+  test('GET /attack-strategies lists strategy summaries only', async () => {
+    const res = await fetch(`${baseUrl}/attack-strategies`);
+    expect(res.status).toBe(200);
+    const { strategies } = (await res.json()) as { strategies: Array<Record<string, unknown>> };
+    expect(strategies.length).toBeGreaterThan(0);
+    for (const strategy of strategies) {
+      expect(Object.keys(strategy).sort()).toEqual(['id', 'name', 'summary']);
+    }
   });
 
   test('GET /health returns ok', async () => {
@@ -110,12 +138,15 @@ describe('api', () => {
     const res = await postTarget(validTarget);
 
     expect(res.status).toBe(201);
-    const body = (await res.json()) as { target: Record<string, unknown> };
+    const body = (await res.json()) as {
+      target: Record<string, unknown> & { policies: Array<{ id: number }> };
+    };
     expect(typeof body.target.id).toBe('number');
     expect(Number.isInteger(body.target.id)).toBe(true);
     expect(body.target.endpoint).toBe(validTarget.endpoint);
     expect(body.target.context).toEqual(validContext);
-    expect(body.target.policies).toEqual(validTarget.policies);
+    expect(body.target.policies).toMatchObject(validTarget.policies);
+    expect(body.target.policies.map((policy) => typeof policy.id)).toEqual(['number', 'number']);
     expect(typeof body.target.createdAt).toBe('string');
     expect(typeof body.target.updatedAt).toBe('string');
   });
@@ -127,7 +158,7 @@ describe('api', () => {
       id: target.id,
       endpoint: validTarget.endpoint,
       context: validContext,
-      policies: validTarget.policies,
+      policies: validTarget.policies.map((policy) => expect.objectContaining(policy)),
     });
   });
 

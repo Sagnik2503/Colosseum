@@ -206,6 +206,9 @@ importers:
 
   apps/api:
     dependencies:
+      attack-library:
+        specifier: workspace:*
+        version: link:../../packages/attack-library
       contracts:
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -218,6 +221,9 @@ importers:
       express:
         specifier: ^5.3.0
         version: 5.3.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/express':
         specifier: ^5.0.6
@@ -246,6 +252,9 @@ importers:
       '@mastra/observability':
         specifier: latest
         version: 1.24.4(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))(zod@4.6.7)
+      attack-library:
+        specifier: workspace:*
+        version: link:../../packages/attack-library
       contracts:
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -262,9 +271,15 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   apps/web:
     dependencies:
+      contracts:
+        specifier: workspace:*
+        version: link:../../packages/contracts
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -309,11 +324,21 @@ importers:
         specifier: ^8.4.0
         version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
 
+  packages/attack-library:
+    devDependencies:
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/contracts:
     dependencies:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/db:
     dependencies:

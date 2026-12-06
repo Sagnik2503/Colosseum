@@ -15,6 +15,7 @@ The intake form captures only what the user writes: Endpoint, Target Context, an
 - Enrichment lives in its own `target_enrichments` table, one row per Target, keyed by `targetId`. The Target is not duplicated there; it is assembled from the `targets` table on read.
 - Enrichment runs in the Mastra agents app as its own agent. The API reaches it over HTTP behind a narrow `Enricher` interface injected into the app at construction, so tests inject a fake and need no live model service. This also establishes the API-to-Mastra pattern later agents will reuse.
 - The enrichment model is configurable through `ENRICHMENT_MODEL`, defaulting to `openai/gpt-5.6-luna`, rather than hard-coded.
+- Enrichment also carries **attack objectives**: outcomes an attacker would try to make the Target reveal, say, or do, worded as outcomes and never as techniques. Like the rest of Enrichment they are context-only and never become Policies. Every Enrichment list is bounded to 1 to 8 items. Rows stored before this field existed read with an empty default.
 
 ## Consequences
 

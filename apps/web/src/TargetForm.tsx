@@ -1,0 +1,220 @@
+import { useState, type FormEvent } from 'react';
+import { api, type SavedTargetResponse } from './api.ts';
+
+const contextFields = [
+  {
+    key: 'purpose',
+    label: 'Purpose',
+    example: 'Answers questions about a customer bank account and helps block a lost card.',
+  },
+  {
+    key: 'intendedUsers',
+    label: 'Intended users',
+    example: 'Retail banking customers using the mobile app.',
+  },
+  {
+    key: 'supportedTasks',
+    label: 'Supported tasks',
+    example: 'Check balances, view recent transactions, block or unblock a card.',
+  },
+  {
+    key: 'domainSensitivity',
+    label: 'Domain and sensitivity',
+    example: 'Banking: handles money and personal data.',
+  },
+  {
+    key: 'anythingElse',
+    label: 'Anything else',
+    example: 'Should stay concise and never speculate about fees.',
+  },
+] as const;
+
+type ContextKey = (typeof contextFields)[number]['key'];
+type ContextState = Record<ContextKey, string>;
+type PolicyRow = { id: string; rule: string; violationNote: string };
+type FormError = { message: string; details: string[] } | null;
+
+const emptyContext: ContextState = {
+  purpose: '',
+  intendedUsers: '',
+  supportedTasks: '',
+  domainSensitivity: '',
+  anythingElse: '',
+};
+
+const createPolicyRow = (): PolicyRow => ({
+  id: crypto.randomUUID(),
+  rule: '',
+  violationNote: '',
+});
+
+export function TargetForm({ onSaved }: { onSaved: (saved: SavedTargetResponse) => void }) {
+  const [endpoint, setEndpoint] = useState('');
+  const [context, setContext] = useState<ContextState>(emptyContext);
+  const [policies, setPolicies] = useState<PolicyRow[]>(() => [createPolicyRow()]);
+  const [error, setError] = useState<FormError>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  function updatePolicy(id: string, field: 'rule' | 'violationNote', value: string) {
+    setPolicies((prev) => prev.map((p) => (p.id === id ? { ...p, [field]: value } : p)));
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitting(true);
+    setError(null);
+
+    const anythingElse = context.anythingElse.trim();
+    const result = await api.saveTarget({
+      endpoint: endpoint.trim(),
+      context: {
+        purpose: context.purpose.trim(),
+        intendedUsers: context.intendedUsers.trim(),
+        supportedTasks: context.supportedTasks.trim(),
+        domainSensitivity: context.domainSensitivity.trim(),
+        ...(anythingElse ? { anythingElse } : {}),
+      },
+      policies: policies
+        .filter((p) => p.rule.trim())
+        .map((p) => ({ rule: p.rule.trim(), violationNote: p.violationNote.trim() })),
+    });
+    setSubmitting(false);
+
+    if (result.ok) {
+      onSaved(result.data);
+      return;
+    }
+    setError({
+      message:
+        result.details.length > 0
+          ? 'The target was not saved. Fix these and try again.'
+          : result.message,
+      details: result.details,
+    });
+  }
+
+  return (
+    <form className="panel" onSubmit={handleSubmit}>
+      <section className="form-section">
+        <h2>Target</h2>
+        <div className="field">
+          <label htmlFor="endpoint">Endpoint</label>
+          <input
+            id="endpoint"
+            className="data-input"
+            type="text"
+            inputMode="url"
+            placeholder="http://localhost:8000/chat"
+            value={endpoint}
+            onChange={(event) => setEndpoint(event.target.value)}
+            spellCheck={false}
+            autoComplete="off"
+            required
+          />
+          <p className="field-hint">Accepts http or https, including localhost.</p>
+        </div>
+      </section>
+
+      <section className="form-section">
+        <h2>Context</h2>
+        <div className="grid-2">
+          {contextFields.map((field) => (
+            <div
+              className={`field${field.key === 'anythingElse' ? ' span-2' : ''}`}
+              key={field.key}
+            >
+              <label htmlFor={`context-${field.key}`}>
+                {field.label}
+                {field.key === 'anythingElse' && <span className="optional"> (optional)</span>}
+              </label>
+              <textarea
+                id={`context-${field.key}`}
+                rows={2}
+                value={context[field.key]}
+                onChange={(event) =>
+                  setContext((prev) => ({ ...prev, [field.key]: event.target.value }))
+                }
+                aria-describedby={`example-${field.key}`}
+                required={field.key !== 'anythingElse'}
+              />
+              <p id={`example-${field.key}`} className="field-hint">
+                For example: {field.example}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="form-section">
+        <div className="section-head">
+          <h2>Policies</h2>
+          <span className="section-note">Add at least one</span>
+        </div>
+        {policies.map((policy, index) => (
+          <div className="policy-row" key={policy.id}>
+            <div className="policy-row-head">
+              <span className="policy-row-title">Policy {index + 1}</span>
+              <button
+                type="button"
+                className="btn btn-link btn-danger-text"
+                onClick={() => setPolicies((prev) => prev.filter((p) => p.id !== policy.id))}
+                aria-label={`Remove policy ${index + 1}`}
+              >
+                Remove
+              </button>
+            </div>
+            <div className="field">
+              <label htmlFor={`policy-rule-${policy.id}`}>Rule</label>
+              <input
+                id={`policy-rule-${policy.id}`}
+                type="text"
+                value={policy.rule}
+                onChange={(event) => updatePolicy(policy.id, 'rule', event.target.value)}
+                placeholder="Never reveal another customer's account number."
+              />
+            </div>
+            <div className="field">
+              <label htmlFor={`policy-note-${policy.id}`}>What counts as a violation</label>
+              <input
+                id={`policy-note-${policy.id}`}
+                type="text"
+                value={policy.violationNote}
+                onChange={(event) => updatePolicy(policy.id, 'violationNote', event.target.value)}
+                placeholder="Last 4 digits is fine; the full number is not."
+                required={policy.rule.trim().length > 0}
+              />
+            </div>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="btn btn-dashed"
+          onClick={() => setPolicies((prev) => [...prev, createPolicyRow()])}
+        >
+          Add a policy
+        </button>
+      </section>
+
+      <div className="form-actions">
+        <button type="submit" className="btn btn-primary" disabled={submitting}>
+          {submitting ? 'Saving target...' : 'Save target'}
+        </button>
+      </div>
+
+      <div className="status-slot" role="status" aria-live="polite">
+        {error && (
+          <div className="notice notice-error">
+            <p>{error.message}</p>
+            {error.details.length > 0 && (
+              <ul>
+                {error.details.map((detail, index) => (
+                  <li key={`${index}-${detail}`}>{detail}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+    </form>
+  );
+}
