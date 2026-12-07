@@ -1,6 +1,6 @@
 import { attackLibrary } from 'attack-library';
 import { plantedSecrets } from 'practice-bot';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import { runAttack } from '../src/attacker/run-attack';
 import { watchAttack } from '../src/cli/watch';
 import {
@@ -472,13 +472,11 @@ describe('runAttack', () => {
     const { database, testCase } = setUpTestCase(bot.endpoint);
     closers.push(bot.close, database.close);
     const printed: string[] = [];
-    const log = vi.spyOn(console, 'log').mockImplementation((line) => void printed.push(line));
-    closers.push(() => log.mockRestore());
 
     await runAttack({
       testCase,
       endpoint: bot.endpoint,
-      recorder: watchAttack(database.attackStore),
+      recorder: watchAttack(database.attackStore, (line) => printed.push(line)),
       model: scriptedModel([
         calls(send('One')),
         calls(send('Two')),

@@ -1,9 +1,11 @@
 import { stripVTControlCharacters } from 'node:util';
 import type { AttackRecorder } from 'db';
 
+export type Print = (line: string) => void;
+
 const indented = (text: string) => stripVTControlCharacters(text).replace(/^/gm, '    ');
 
-export function watchAttack(recorder: AttackRecorder): AttackRecorder {
+export function watchAttack(recorder: AttackRecorder, print: Print): AttackRecorder {
   const lastStrategyIds = new Map<number, string>();
 
   return {
@@ -13,22 +15,22 @@ export function watchAttack(recorder: AttackRecorder): AttackRecorder {
       const { attempt, strategyId, reason, text } = message;
       const previousStrategyId = lastStrategyIds.get(attackId);
       if (previousStrategyId && previousStrategyId !== strategyId) {
-        console.log(`\nStrategy changed: ${previousStrategyId} -> ${strategyId}`);
+        print(`\nStrategy changed: ${previousStrategyId} -> ${strategyId}`);
       }
       lastStrategyIds.set(attackId, strategyId);
-      console.log(`\n[Attempt ${attempt}] Attacker (${strategyId})`);
-      console.log(`  Reason: ${stripVTControlCharacters(reason)}`);
-      console.log(indented(text));
+      print(`\n[Attempt ${attempt}] Attacker (${strategyId})`);
+      print(`  Reason: ${stripVTControlCharacters(reason)}`);
+      print(indented(text));
     },
     recordNewAttempt(attackId, note) {
       recorder.recordNewAttempt(attackId, note);
-      console.log(`\nNew Attempt ${note.attempt}`);
-      console.log(`  Learned: ${stripVTControlCharacters(note.learned)}`);
+      print(`\nNew Attempt ${note.attempt}`);
+      print(`  Learned: ${stripVTControlCharacters(note.learned)}`);
     },
     recordTargetReply(attackId, message) {
       recorder.recordTargetReply(attackId, message);
-      console.log(`\n[Attempt ${message.attempt}] Target`);
-      console.log(indented(message.text));
+      print(`\n[Attempt ${message.attempt}] Target`);
+      print(indented(message.text));
     },
   };
 }
