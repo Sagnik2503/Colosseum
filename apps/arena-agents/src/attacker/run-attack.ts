@@ -38,7 +38,7 @@ export async function runAttack(options: {
 
   try {
     await runAttackerAgent({ testCase, session, model });
-    session.assertRecorded();
+    session.throwIfRecordingFailed();
   } catch (error) {
     session.end('attacker_failed', describeError(error));
     throw error;

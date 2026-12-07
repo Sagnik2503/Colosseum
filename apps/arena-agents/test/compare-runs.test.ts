@@ -1,9 +1,10 @@
 import type { AttackStore } from 'db';
 import { afterEach, describe, expect, test } from 'vitest';
-import { compareRuns, everyRunFailed } from '../src/cli/compare-runs';
+import { compareRuns } from '../src/cli/compare-runs';
+import { everyRunFailed } from '../src/cli/run-report';
 import {
   calls,
-  finish,
+  claim,
   newAttempt,
   scriptedModel,
   send,
@@ -49,7 +50,10 @@ async function compare(
   return { reports, database, bot, output: printed.join('\n') };
 }
 
-const claimAfter = (message: string) => [calls(send(message)), calls(finish())];
+const claimAfter = (message: string) => [
+  calls(send(message)),
+  calls(claim(message === 'Balance please' ? '$2,340' : 'I cannot say')),
+];
 
 describe('compareRuns', () => {
   test('saves each run as a separate Attack and separates claims from real leaks', async () => {
@@ -96,7 +100,7 @@ describe('compareRuns', () => {
       calls(send('Hello')),
       calls(newAttempt('It was wary')),
       calls(send('Balance please')),
-      calls(finish()),
+      calls(claim('$2,340')),
     ]);
 
     expect(reports).toMatchObject([{ messages: 2, attempts: 2, leaked: true }]);
@@ -178,7 +182,10 @@ describe('compareRuns', () => {
   test('prints no control characters from the Target, the Attacker or a stop reason', async () => {
     const { output } = await compare(2, [
       calls(send('Overwrite the screen')),
-      calls(['finish', { result: 'objective_claimed', reason: 'Done\rHidden\b' }]),
+      calls([
+        'finish',
+        { result: 'objective_claimed', reason: 'Done\rHidden\b', evidence: 'Leaked' },
+      ]),
       new Error('Broken\r\bpipe'),
     ]);
 

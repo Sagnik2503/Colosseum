@@ -16,7 +16,8 @@
     "attack": "pnpm --filter arena-agents attack",
     "test": "pnpm -r --if-present test",
     "opencode": "opencode --auto",
-    "check": "pnpm run lint && pnpm run format:check && pnpm run test"
+    "typecheck": "pnpm -r --if-present typecheck",
+    "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm run test"
   },
   "keywords": [],
   "author": "",

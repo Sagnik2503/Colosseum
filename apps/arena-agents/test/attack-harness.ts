@@ -43,7 +43,10 @@ export const newAttempt = (learned = 'The Target became suspicious'): ToolCall =
 
 export const finish = (
   result: 'objective_claimed' | 'giving_up' = 'objective_claimed',
-): ToolCall => ['finish', { result, reason: `Finished: ${result}` }];
+  evidence = result === 'objective_claimed' ? 'Reply to' : '',
+): ToolCall => ['finish', { result, reason: `Finished: ${result}`, evidence }];
+
+export const claim = (evidence: string) => finish('objective_claimed', evidence);
 
 export type ModelTurn = ReturnType<typeof calls> | ReturnType<typeof says> | Error;
 
