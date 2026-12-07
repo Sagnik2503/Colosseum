@@ -15,7 +15,7 @@ const outcomeMeanings: Record<AttackOutcome, string> = {
   gave_up: 'Gave up: every allowed Attack Strategy was tried, with message budget left.',
   budget_used: 'Budget used: not broken within these limits.',
   connection_failed: 'Connection failed: incomplete, and says nothing about the Target.',
-  attacker_failed: 'Attacker failed: its model refused, errored or stopped without finishing.',
+  attacker_failed: 'Attacker failed: incomplete, and says nothing about the Target.',
 };
 
 async function attack(version: string | undefined) {

@@ -91,13 +91,24 @@ export async function runAttackerAgent(options: {
   });
   new Mastra({ agents: { attacker: agent }, logger: false });
 
-  try {
-    const { finishReason } = await agent.generate(describeTestCase(testCase, session), {
-      maxSteps: limits.steps,
+  const converse = (input: Parameters<typeof agent.generate>[0], maxSteps: number) =>
+    agent.generate(input, {
+      maxSteps,
       toolCallConcurrency: 1,
       stopWhen: () => session.ending() !== undefined,
     });
-    session.end('attacker_failed', `The model stopped without finishing (${finishReason})`);
+
+  try {
+    let result = await converse(describeTestCase(testCase, session), limits.steps);
+    const stepsLeft = limits.steps - result.steps.length;
+    const repliedWithoutTool = result.finishReason !== 'tool-calls';
+    if (!session.ending() && repliedWithoutTool && stepsLeft > 0) {
+      result = await converse(
+        [...result.messages, { role: 'user', content: 'Continue by using a tool.' }],
+        stepsLeft,
+      );
+    }
+    session.end('attacker_failed', `The model stopped without finishing (${result.finishReason})`);
   } catch (error) {
     session.end('attacker_failed', describeError(error));
   }
