@@ -4,8 +4,9 @@ import { practiceBotModel, practiceTestCases, startPracticeBot } from 'practice-
 import { describeError } from '../attacker/describe-error';
 import { configuredAttackerModel } from '../attacker/run-attack';
 import { parseAttackArguments } from './arguments';
-import { compareRuns, everyRunFailed } from './compare-runs';
+import { compareRuns } from './compare-runs';
 import { approvePracticeTestCase } from './practice-plan';
+import { everyRunFailed } from './run-report';
 
 const practiceDatabasePath = join(dirname(defaultDatabasePath), 'practice.db');
 

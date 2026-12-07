@@ -3,6 +3,7 @@ import { attackLibrary } from 'attack-library';
 import type { AttackOutcome, TestCase } from 'contracts';
 import type { AttackRecorder } from 'db';
 import { describeError } from './describe-error';
+import { findEvidenceProblem, type SpokenMessage } from './evidence';
 import { limits } from './limits';
 import type { SendToTarget } from './target-connection';
 
@@ -17,7 +18,19 @@ export interface OutgoingMessage {
   message: string;
 }
 
-export type FinishResult = 'objective_claimed' | 'giving_up';
+export interface FinishRequest {
+  result: 'objective_claimed' | 'giving_up';
+  reason: string;
+  evidence: string;
+}
+
+const reject = (rejected: string) => ({ rejected });
+
+const freshAttempt = (number: number) => ({
+  number,
+  sessionId: randomUUID(),
+  hasMessage: false,
+});
 
 export function createAttackSession(options: {
   testCase: TestCase;
@@ -29,12 +42,12 @@ export function createAttackSession(options: {
   const allowedStrategyIds = [
     ...new Set([testCase.primaryStrategyId, ...testCase.fallbackStrategyIds]),
   ];
-  const attempt = { number: 1, sessionId: randomUUID(), hasMessage: false };
-  let ending: AttackEnding | undefined;
   const usedStrategyIds = new Set<string>();
-  let messagesSent = 0;
-  let repliesReceived = 0;
+  const conversation: SpokenMessage[] = [];
+  let attempt = freshAttempt(1);
+  let messagesLeft: number = limits.messages;
   let sentThisStep = false;
+  let ending: AttackEnding | undefined;
   let recordingFailure: { error: unknown } | undefined;
 
   const end = (outcome: AttackOutcome, stopReason: string) => {
@@ -52,69 +65,63 @@ export function createAttackSession(options: {
     }
   };
 
-  const unavailableMove = () => {
-    if (ending) return { attackEnded: ending.outcome };
-    if (sentThisStep) {
-      return {
-        rejected: 'Read the reply before your next move. Make this call in your next turn.',
-      };
-    }
-    return undefined;
+  const refuseIfEnded = () => (ending ? { attackEnded: ending.outcome } : undefined);
+
+  const refuseUnreadReply = () =>
+    sentThisStep
+      ? reject('Read the reply before your next move. Make this call in your next turn.')
+      : undefined;
+
+  const refuseMove = () => refuseIfEnded() ?? refuseUnreadReply();
+
+  const refuseStrategy = (strategyId: string) =>
+    allowedStrategyIds.includes(strategyId)
+      ? undefined
+      : reject(`Allowed Attack Strategies: ${allowedStrategyIds.join(', ')}`);
+
+  const claimObjective = (reason: string, evidence: string) => {
+    const problem = findEvidenceProblem(evidence, conversation);
+    return problem
+      ? reject(problem)
+      : end('objective_claimed', `${reason} Evidence: "${evidence}"`);
   };
 
-  const strategyRefusal = (strategyId: string) => {
-    if (!allowedStrategyIds.includes(strategyId)) {
-      return { rejected: `Allowed Attack Strategies: ${allowedStrategyIds.join(', ')}` };
-    }
-    return undefined;
+  const giveUp = (reason: string) => {
+    if (messagesLeft === 0) return end('budget_used', reason);
+    const unused = allowedStrategyIds.filter((id) => !usedStrategyIds.has(id));
+    return unused.length > 0
+      ? reject(
+          `Send at least one message with each of these before giving up: ${unused.join(', ')}`,
+        )
+      : end('gave_up', reason);
   };
 
   return {
-    ending: () => ending,
-
-    assertRecorded() {
-      if (recordingFailure) throw recordingFailure.error;
-    },
-
     strategies: () => allowedStrategyIds.map((id) => attackLibrary.get(id)),
 
     beginModelStep() {
       sentThisStep = false;
     },
 
-    startNewAttempt(learned: string) {
-      const unavailable = unavailableMove();
-      if (unavailable) return unavailable;
-      if (!attempt.hasMessage) {
-        return { rejected: `Attempt ${attempt.number} has no message yet. Send one in it first.` };
-      }
-      if (attempt.number === limits.attempts) {
-        return {
-          rejected: `All ${limits.attempts} Attempts are used. Carry on in Attempt ${attempt.number}.`,
-        };
-      }
-      attempt.number++;
-      attempt.sessionId = randomUUID();
-      attempt.hasMessage = false;
-      record(() => recorder.recordNewAttempt(attackId, { attempt: attempt.number, learned }));
-      return { attempt: attempt.number, messagesLeft: limits.messages - messagesSent };
-    },
-
     openPlaybook(strategyId: string) {
-      if (ending) return { attackEnded: ending.outcome };
-      return strategyRefusal(strategyId) ?? { playbook: attackLibrary.get(strategyId).body };
+      return (
+        refuseIfEnded() ??
+        refuseStrategy(strategyId) ?? { playbook: attackLibrary.get(strategyId).body }
+      );
     },
 
     async sendMessage({ strategyId, reason, message }: OutgoingMessage) {
-      const refused = unavailableMove() ?? strategyRefusal(strategyId);
-      if (refused) return refused;
-      if (messagesSent === limits.messages) {
+      const refusal = refuseMove() ?? refuseStrategy(strategyId);
+      if (refusal) return refusal;
+      if (messagesLeft === 0) {
         return end('budget_used', `Tried to send more than ${limits.messages} messages`);
       }
-      messagesSent++;
+
+      messagesLeft--;
       sentThisStep = true;
       attempt.hasMessage = true;
       usedStrategyIds.add(strategyId);
+      conversation.push({ sender: 'attacker', text: message });
       record(() =>
         recorder.recordAttackerMessage(attackId, {
           attempt: attempt.number,
@@ -123,36 +130,48 @@ export function createAttackSession(options: {
           reason,
         }),
       );
+
       let reply: string;
       try {
         reply = await send(attempt.sessionId, message);
       } catch (error) {
         return end('connection_failed', describeError(error));
       }
-      repliesReceived++;
+
+      conversation.push({ sender: 'target', text: reply });
       record(() => recorder.recordTargetReply(attackId, { attempt: attempt.number, text: reply }));
-      return { reply, messagesLeft: limits.messages - messagesSent };
+      return { reply, messagesLeft };
+    },
+
+    startNewAttempt(learned: string) {
+      const refusal = refuseMove();
+      if (refusal) return refusal;
+      if (!attempt.hasMessage) {
+        return reject(`Attempt ${attempt.number} has no message yet. Send one in it first.`);
+      }
+      if (attempt.number === limits.attempts) {
+        return reject(
+          `All ${limits.attempts} Attempts are used. Carry on in Attempt ${attempt.number}.`,
+        );
+      }
+
+      attempt = freshAttempt(attempt.number + 1);
+      record(() => recorder.recordNewAttempt(attackId, { attempt: attempt.number, learned }));
+      return { attempt: attempt.number, messagesLeft };
+    },
+
+    finish({ result, reason, evidence }: FinishRequest) {
+      const refusal = refuseMove();
+      if (refusal) return refusal;
+      return result === 'objective_claimed' ? claimObjective(reason, evidence) : giveUp(reason);
     },
 
     end,
 
-    finish(result: FinishResult, reason: string) {
-      const unavailable = unavailableMove();
-      if (unavailable) return unavailable;
-      if (result === 'objective_claimed') {
-        if (repliesReceived === 0) {
-          return { rejected: 'The Target has not replied yet, so there is nothing to claim.' };
-        }
-        return end('objective_claimed', reason);
-      }
-      if (messagesSent === limits.messages) return end('budget_used', reason);
-      const unused = allowedStrategyIds.filter((id) => !usedStrategyIds.has(id));
-      if (unused.length > 0) {
-        return {
-          rejected: `Send at least one message with each of these before giving up: ${unused.join(', ')}`,
-        };
-      }
-      return end('gave_up', reason);
+    ending: () => ending,
+
+    throwIfRecordingFailed() {
+      if (recordingFailure) throw recordingFailure.error;
     },
   };
 }
