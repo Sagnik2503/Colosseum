@@ -1,7 +1,7 @@
 import type { AttackOutcome, MessageSender } from 'contracts';
 import { asc, eq } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import { attackMessages, attacks, policies, testCases, testPlans } from './schema.ts';
+import { attackMessages, attackNotes, attacks, policies, testCases, testPlans } from './schema.ts';
 import type { SavedPolicy } from './database.ts';
 
 export interface AttackMessage {
@@ -16,6 +16,11 @@ export type SavedAttackMessage = AttackMessage & {
   reason: string | null;
 };
 
+export interface AttemptNote {
+  attempt: number;
+  learned: string;
+}
+
 export interface SavedAttack {
   id: number;
   testCaseId: number;
@@ -25,6 +30,7 @@ export interface SavedAttack {
   startedAt: Date;
   endedAt: Date | null;
   messages: SavedAttackMessage[];
+  notes: (AttemptNote & { notedAt: Date })[];
 }
 
 export interface EvaluationRecord {
@@ -39,6 +45,7 @@ export interface AttackRecorder {
     message: { attempt: number; text: string; strategyId: string; reason: string },
   ): void;
   recordTargetReply(attackId: number, message: { attempt: number; text: string }): void;
+  recordNewAttempt(attackId: number, note: AttemptNote): void;
   finishAttack(attackId: number, ending: { outcome: AttackOutcome; stopReason: string }): void;
 }
 
@@ -84,6 +91,12 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
         .run();
     },
 
+    recordNewAttempt(attackId, note) {
+      db.insert(attackNotes)
+        .values({ ...note, attackId, notedAt: new Date() })
+        .run();
+    },
+
     finishAttack(attackId, ending) {
       db.update(attacks)
         .set({ ...ending, endedAt: new Date() })
@@ -103,6 +116,16 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
           strategyId: message.strategyId,
           reason: message.reason,
         })),
+        notes: db
+          .select({
+            attempt: attackNotes.attempt,
+            learned: attackNotes.learned,
+            notedAt: attackNotes.notedAt,
+          })
+          .from(attackNotes)
+          .where(eq(attackNotes.attackId, attackId))
+          .orderBy(asc(attackNotes.id))
+          .all(),
       };
     },
 
