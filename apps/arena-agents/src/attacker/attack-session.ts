@@ -46,7 +46,7 @@ export function createAttackSession(options: {
       write();
     } catch (error) {
       recordingFailure = { error };
-      end('attacker_failed', describeError(error));
+      end('attacker_failed', `Colosseum could not save the Transcript: ${describeError(error)}`);
       throw error;
     }
   };

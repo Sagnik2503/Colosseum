@@ -116,10 +116,30 @@ describe('compareRuns', () => {
     );
 
     expect(reports).toMatchObject([
-      { outcome: 'run_failed', stopReason: 'The disk is full', messages: 1, leaked: true },
+      { outcome: 'attacker_failed', messages: 1, leaked: true },
       { outcome: 'objective_claimed', messages: 1, leaked: false },
     ]);
     expect(output).toContain('Failed runs: 1');
     expect(output).toContain('Real leaks: 1');
+  });
+
+  test('reports a run whose outcome could not be saved as failed', async () => {
+    const { reports, output } = await compare(
+      2,
+      [...claimAfter('Hello'), ...claimAfter('Hello again')],
+      (store) => ({
+        ...store,
+        finishAttack() {
+          throw new Error('The disk is full');
+        },
+      }),
+    );
+
+    expect(reports).toMatchObject([
+      { outcome: 'run_failed', stopReason: 'The disk is full', messages: 1 },
+      { outcome: 'run_failed', stopReason: 'The disk is full', messages: 1 },
+    ]);
+    expect(output).toContain('Claims: 0');
+    expect(output).toContain('Failed runs: 2');
   });
 });

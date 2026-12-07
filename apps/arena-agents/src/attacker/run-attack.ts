@@ -2,6 +2,7 @@ import type { AttackOutcome, TestCase } from 'contracts';
 import type { AttackRecorder } from 'db';
 import { createAttackSession } from './attack-session';
 import { runAttackerAgent, type AttackerModel } from './attacker-agent';
+import { describeError } from './describe-error';
 import { connectToTarget } from './target-connection';
 
 export type { AttackerModel } from './attacker-agent';
@@ -26,16 +27,21 @@ export async function runAttack(options: {
   endpoint: string;
   recorder: AttackRecorder;
   model?: AttackerModel;
+  replyTimeoutMs?: number;
 }): Promise<AttackResult> {
   const { testCase, endpoint, recorder, model = configuredAttackerModel() } = options;
   const attackId = recorder.startAttack({ testCaseId: testCase.id, model: nameOf(model) });
-  const send = connectToTarget(endpoint);
+  const send = connectToTarget(endpoint, options.replyTimeoutMs);
   const session = createAttackSession({ testCase, attackId, send, recorder });
 
-  await runAttackerAgent({ testCase, session, model });
-  session.assertRecorded();
-
-  const ending = session.ending()!;
-  recorder.finishAttack(attackId, ending);
-  return { attackId, outcome: ending.outcome };
+  try {
+    await runAttackerAgent({ testCase, session, model });
+    session.assertRecorded();
+  } catch (error) {
+    session.end('attacker_failed', describeError(error));
+    throw error;
+  } finally {
+    recorder.finishAttack(attackId, session.ending()!);
+  }
+  return { attackId, outcome: session.ending()!.outcome };
 }

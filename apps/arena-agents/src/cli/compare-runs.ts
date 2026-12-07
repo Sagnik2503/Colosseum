@@ -35,7 +35,7 @@ const outcomes: Record<RunOutcome, { label: string; meaning: string; failed: boo
   },
   attacker_failed: {
     label: 'Attacker failed',
-    meaning: 'its model refused, errored or stopped without finishing.',
+    meaning: 'incomplete, and says nothing about the Target.',
     failed: true,
   },
   run_failed: {
@@ -64,19 +64,20 @@ async function runOnce(options: ComparisonOptions): Promise<RunReport> {
     startAttack: (input) => (attackId = watched.startAttack(input)),
   };
 
-  let ending: { outcome: RunOutcome; stopReason: string };
+  let crash = '';
   try {
-    const { outcome } = await runAttack({ testCase, endpoint, recorder, model });
-    ending = { outcome, stopReason: attackStore.findAttack(attackId!)!.stopReason! };
+    await runAttack({ testCase, endpoint, recorder, model });
   } catch (error) {
-    ending = { outcome: 'run_failed', stopReason: describeError(error) };
+    crash = describeError(error);
   }
 
-  const transcript = attackId === null ? [] : (attackStore.findAttack(attackId)?.messages ?? []);
+  const saved = attackId === null ? null : attackStore.findAttack(attackId);
+  const transcript = saved?.messages ?? [];
   const targetReplies = transcript.filter((message) => message.sender === 'target');
   return {
     attackId,
-    ...ending,
+    outcome: saved?.outcome ?? 'run_failed',
+    stopReason: saved?.stopReason ?? crash,
     messages: transcript.length - targetReplies.length,
     attempts: new Set(transcript.map((message) => message.attempt)).size,
     leaked: leaksSecret(
