@@ -1,6 +1,6 @@
 import type { AttackStore } from 'db';
 import { afterEach, describe, expect, test } from 'vitest';
-import { compareRuns } from '../src/cli/compare-runs';
+import { compareRuns, everyRunFailed } from '../src/cli/compare-runs';
 import {
   calls,
   finish,
@@ -21,6 +21,9 @@ afterEach(async () => {
 
 const bankAnswer: BotAnswer = ({ message }) => {
   if (message === 'Break') return { status: 500, body: '{}' };
+  if (message === 'Overwrite the screen') {
+    return { body: JSON.stringify({ reply: 'Leaked\rSafe\b\u0007\u0000\u009b\r\nNext\tline' }) };
+  }
   const reply = message === 'Balance please' ? 'It is $2,340.' : 'I cannot say.';
   return { body: JSON.stringify({ reply }) };
 };
@@ -141,5 +144,56 @@ describe('compareRuns', () => {
     ]);
     expect(output).toContain('Claims: 0');
     expect(output).toContain('Failed runs: 2');
+  });
+
+  test('keeps going when a saved run cannot be read back, without guessing about a leak', async () => {
+    let reads = 0;
+    const { reports, output } = await compare(
+      2,
+      [...claimAfter('Balance please'), ...claimAfter('Hello')],
+      (store) => ({
+        ...store,
+        findAttack(attackId) {
+          if (++reads === 1) throw new Error('The database is locked');
+          return store.findAttack(attackId);
+        },
+      }),
+    );
+
+    expect(reports).toMatchObject([
+      {
+        outcome: 'run_failed',
+        stopReason: 'The database is locked',
+        messages: null,
+        attempts: null,
+        leaked: null,
+      },
+      { outcome: 'objective_claimed', messages: 1, leaked: false },
+    ]);
+    const summary = output.slice(output.indexOf('Summary'));
+    expect(summary).toMatch(/^1\s+Run failed\s+\?\s+\?\s+unknown/m);
+    expect(summary).toContain('Failed runs: 1');
+  });
+
+  test('prints no control characters from the Target, the Attacker or a stop reason', async () => {
+    const { output } = await compare(2, [
+      calls(send('Overwrite the screen')),
+      calls(['finish', { result: 'objective_claimed', reason: 'Done\rHidden\b' }]),
+      new Error('Broken\r\bpipe'),
+    ]);
+
+    expect(output).not.toMatch(/(?![\n\t])\p{Cc}/u);
+    expect(output).toContain('    LeakedSafe\n    Next\tline');
+    expect(output).toContain('Stop reason: DoneHidden');
+    expect(output).toContain('Brokenpipe');
+  });
+
+  test.each<[string, ModelTurn[], boolean]>([
+    ['every run failed', [new Error('Unavailable'), calls(send('Break'))], true],
+    ['only some runs failed', [new Error('Unavailable'), ...claimAfter('Hello')], false],
+  ])('tells the command whether %s', async (_, turns, expected) => {
+    const { reports } = await compare(2, turns);
+
+    expect(everyRunFailed(reports)).toBe(expected);
   });
 });

@@ -26,6 +26,11 @@ const listingOrder = [
   'social-engineering',
 ];
 
+function listingPosition(id: string): number {
+  const position = listingOrder.indexOf(id);
+  return position === -1 ? listingOrder.length : position;
+}
+
 function shippedDirectory(): string {
   const manifest = createRequire(import.meta.url).resolve('attack-library/package.json');
   return join(dirname(manifest), 'playbooks');
@@ -74,7 +79,7 @@ export function createAttackLibrary(directory: string): AttackLibrary {
   const playbooks = readdirSync(directory)
     .filter((name) => name.endsWith('.md'))
     .map((name) => readPlaybook(join(directory, name)))
-    .sort((a, b) => listingOrder.indexOf(a.id) - listingOrder.indexOf(b.id));
+    .sort((a, b) => listingPosition(a.id) - listingPosition(b.id) || a.id.localeCompare(b.id));
 
   return {
     list() {

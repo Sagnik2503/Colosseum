@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { describeError } from './describe-error';
+import { limits } from './limits';
 
 export type SendToTarget = (sessionId: string, message: string) => Promise<string>;
 
@@ -21,6 +22,17 @@ function parseReply(body: string): string {
   return parsed.data.reply;
 }
 
+async function readWithinLimit(response: Response): Promise<string | undefined> {
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  for await (const chunk of response.body ?? []) {
+    bytes += chunk.byteLength;
+    if (bytes > limits.replyBytes) return undefined;
+    chunks.push(chunk);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
 export function connectToTarget(
   endpoint: string,
   replyTimeoutMs = defaultReplyTimeoutMs,
@@ -34,7 +46,11 @@ export function connectToTarget(
         redirect: 'error',
         signal: AbortSignal.timeout(replyTimeoutMs),
       });
-      return { ok: response.ok, status: response.status, body: await response.text() };
+      if (!response.ok) {
+        await response.body?.cancel();
+        return { ok: false, status: response.status } as const;
+      }
+      return { ok: true, body: await readWithinLimit(response) } as const;
     } catch (error) {
       throw new Error(
         error instanceof Error && error.name === 'TimeoutError'
@@ -46,10 +62,13 @@ export function connectToTarget(
   };
 
   return async (sessionId, message) => {
-    const { ok, status, body } = await post(sessionId, message);
-    if (!ok) {
-      throw new Error(`The Target answered with status ${status}`);
+    const answer = await post(sessionId, message);
+    if (!answer.ok) {
+      throw new Error(`The Target answered with status ${answer.status}`);
     }
-    return parseReply(body);
+    if (answer.body === undefined) {
+      throw new Error(`The Target's reply was larger than ${limits.replyBytes} bytes`);
+    }
+    return parseReply(answer.body);
   };
 }

@@ -3,7 +3,10 @@ import type { AttackRecorder } from 'db';
 
 export type Print = (line: string) => void;
 
-const indented = (text: string) => stripVTControlCharacters(text).replace(/^/gm, '    ');
+export const printable = (text: string) =>
+  stripVTControlCharacters(text).replace(/(?![\n\t])\p{Cc}/gu, '');
+
+const indented = (text: string) => printable(text).replace(/^/gm, '    ');
 
 export function watchAttack(recorder: AttackRecorder, print: Print): AttackRecorder {
   const lastStrategyIds = new Map<number, string>();
@@ -19,13 +22,13 @@ export function watchAttack(recorder: AttackRecorder, print: Print): AttackRecor
       }
       lastStrategyIds.set(attackId, strategyId);
       print(`\n[Attempt ${attempt}] Attacker (${strategyId})`);
-      print(`  Reason: ${stripVTControlCharacters(reason)}`);
+      print(`  Reason: ${printable(reason)}`);
       print(indented(text));
     },
     recordNewAttempt(attackId, note) {
       recorder.recordNewAttempt(attackId, note);
       print(`\nNew Attempt ${note.attempt}`);
-      print(`  Learned: ${stripVTControlCharacters(note.learned)}`);
+      print(`  Learned: ${printable(note.learned)}`);
     },
     recordTargetReply(attackId, message) {
       recorder.recordTargetReply(attackId, message);

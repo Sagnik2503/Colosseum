@@ -85,6 +85,21 @@ describe('attack library with a broken playbook', () => {
     expect(loading(markdown(validHeader))().get('broken').body).toBe('# Broken');
   });
 
+  test('lists a playbook without a set position after the others', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'playbooks-'));
+    directories.push(directory);
+    for (const id of ['another-new', 'social-engineering', 'a-new', 'prompt-injection']) {
+      const header = [`id: ${id}`, ...validHeader.slice(1)];
+      writeFileSync(join(directory, `${id}.md`), markdown(header));
+    }
+
+    const ids = createAttackLibrary(directory)
+      .list()
+      .map(({ id }) => id);
+
+    expect(ids).toEqual(['prompt-injection', 'social-engineering', 'a-new', 'another-new']);
+  });
+
   test.each([
     ['has no header', '# Broken'],
     ['has an unclosed header', ['---', ...validHeader, '# Broken'].join('\n')],
