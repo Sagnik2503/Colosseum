@@ -239,19 +239,19 @@ importers:
     dependencies:
       '@mastra/core':
         specifier: latest
-        version: 1.87.0(express@5.3.0)(zod@4.6.7)
+        version: 1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7)
       '@mastra/duckdb':
         specifier: latest
-        version: 1.19.3(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))
+        version: 1.19.3(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))
       '@mastra/libsql':
         specifier: latest
-        version: 1.33.0(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))
+        version: 1.33.0(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))
       '@mastra/memory':
         specifier: latest
-        version: 1.42.0(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))
+        version: 1.42.0(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))
       '@mastra/observability':
         specifier: latest
-        version: 1.24.4(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))(zod@4.6.7)
+        version: 1.24.4(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))(zod@4.6.7)
       attack-library:
         specifier: workspace:*
         version: link:../../packages/attack-library
@@ -265,9 +265,18 @@ importers:
       '@types/node':
         specifier: latest
         version: 26.6.11
+      db:
+        specifier: workspace:*
+        version: link:../../packages/db
       mastra:
         specifier: latest
-        version: 1.41.0(@hono/node-server@2.1.11(hono@4.13.23))(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))(bare-buffer@3.7.4)(zod@4.6.7)
+        version: 1.41.0(@hono/node-server@2.1.11(hono@4.13.23))(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))(bare-buffer@3.7.4)(zod@4.6.7)
+      practice-bot:
+        specifier: workspace:*
+        version: link:../practice-bot
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -4773,7 +4782,7 @@ snapshots:
     dependencies:
       '@lukeed/csprng': 1.1.0
 
-  '@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7)':
+  '@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7)':
     dependencies:
       '@a2a-js/sdk-v0_3': '@a2a-js/sdk@0.3.14(express@5.3.0)'
       '@a2a-js/sdk-v1': '@a2a-js/sdk@1.0.1(express@5.3.0)'
@@ -4786,7 +4795,7 @@ snapshots:
       '@lukeed/uuid': 2.0.1
       '@mastra/schema-compat': 1.4.2(zod@4.6.7)
       '@standard-schema/spec': 1.1.0
-      chat: 4.45.0(zod@4.6.7)
+      chat: 4.45.0(ai@7.1.1(zod@4.6.7))(zod@4.6.7)
       croner: 10.0.1
       dotenv: 17.4.2
       execa: 9.6.1
@@ -4827,14 +4836,14 @@ snapshots:
       - zod-openapi
       - zod-to-json-schema
 
-  '@mastra/deployer@1.87.0(@hono/node-server@2.1.11(hono@4.13.23))(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/deployer@1.87.0(@hono/node-server@2.1.11(hono@4.13.23))(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       '@babel/core': 8.1.5
       '@babel/preset-typescript': 8.1.5(@babel/core@8.1.5)
       '@babel/traverse': 8.1.5
       '@hono/node-ws': 1.3.2(@hono/node-server@2.1.11(hono@4.13.23))(hono@4.13.23)
-      '@mastra/core': 1.87.0(express@5.3.0)(zod@4.6.7)
-      '@mastra/server': 1.87.0(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))(zod@4.6.7)
+      '@mastra/core': 1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7)
+      '@mastra/server': 1.87.0(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))(zod@4.6.7)
       '@optimize-lodash/rollup-plugin': 6.0.0(rollup@4.70.0)
       '@pnpm/config.parse-overrides': 1100.1.9
       '@rollup/plugin-alias': 6.0.0(rollup@4.70.0)
@@ -4868,28 +4877,28 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@mastra/duckdb@1.19.3(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))':
+  '@mastra/duckdb@1.19.3(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))':
     dependencies:
       '@duckdb/node-api': 1.5.2-r.2
-      '@mastra/core': 1.87.0(express@5.3.0)(zod@4.6.7)
+      '@mastra/core': 1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7)
 
-  '@mastra/libsql@1.33.0(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))':
+  '@mastra/libsql@1.33.0(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))':
     dependencies:
       '@libsql/client': 0.18.0
-      '@mastra/core': 1.87.0(express@5.3.0)(zod@4.6.7)
+      '@mastra/core': 1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@mastra/loggers@1.3.12(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))':
+  '@mastra/loggers@1.3.12(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))':
     dependencies:
-      '@mastra/core': 1.87.0(express@5.3.0)(zod@4.6.7)
+      '@mastra/core': 1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7)
       pino: 10.4.0
       pino-pretty: 13.2.0
 
-  '@mastra/memory@1.42.0(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))':
+  '@mastra/memory@1.42.0(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))':
     dependencies:
-      '@mastra/core': 1.87.0(express@5.3.0)(zod@4.6.7)
+      '@mastra/core': 1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7)
       '@mastra/schema-compat': 1.4.2(zod@4.6.7)
       async-mutex: 0.5.0
       diff: 9.0.0
@@ -4901,9 +4910,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@mastra/observability@1.24.4(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/observability@1.24.4(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.87.0(express@5.3.0)(zod@4.6.7)
+      '@mastra/core': 1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7)
       zod: 4.6.7
 
   '@mastra/schema-compat@1.4.2(zod@4.6.7)':
@@ -4912,9 +4921,9 @@ snapshots:
       zod: 4.6.7
       zod-from-json-schema: 0.5.2
 
-  '@mastra/server@1.87.0(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/server@1.87.0(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.87.0(express@5.3.0)(zod@4.6.7)
+      '@mastra/core': 1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7)
       hono: 4.13.23
       zod: 4.6.7
 
@@ -5645,7 +5654,7 @@ snapshots:
 
   character-entities@2.0.2: {}
 
-  chat@4.45.0(zod@4.6.7):
+  chat@4.45.0(ai@7.1.1(zod@4.6.7))(zod@4.6.7):
     dependencies:
       '@chat-adapter/catalog': 4.45.0
       '@workflow/serde': 4.1.0-beta.2
@@ -5656,6 +5665,7 @@ snapshots:
       remend: 1.5.1
       unified: 11.0.5
     optionalDependencies:
+      ai: 7.1.1(zod@4.6.7)
       zod: 4.6.7
     transitivePeerDependencies:
       - supports-color
@@ -6399,15 +6409,15 @@ snapshots:
 
   markdown-table@3.1.0: {}
 
-  mastra@1.41.0(@hono/node-server@2.1.11(hono@4.13.23))(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))(bare-buffer@3.7.4)(zod@4.6.7):
+  mastra@1.41.0(@hono/node-server@2.1.11(hono@4.13.23))(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))(bare-buffer@3.7.4)(zod@4.6.7):
     dependencies:
       '@babel/parser': 8.1.5
       '@babel/types': 8.1.5
       '@clack/prompts': 1.9.0
       '@expo/devcert': 1.2.2
-      '@mastra/core': 1.87.0(express@5.3.0)(zod@4.6.7)
-      '@mastra/deployer': 1.87.0(@hono/node-server@2.1.11(hono@4.13.23))(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))(zod@4.6.7)
-      '@mastra/loggers': 1.3.12(@mastra/core@1.87.0(express@5.3.0)(zod@4.6.7))
+      '@mastra/core': 1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7)
+      '@mastra/deployer': 1.87.0(@hono/node-server@2.1.11(hono@4.13.23))(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))(zod@4.6.7)
+      '@mastra/loggers': 1.3.12(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))
       archiver: 8.0.0(bare-buffer@3.7.4)
       commander: 14.0.3
       dotenv: 17.4.2

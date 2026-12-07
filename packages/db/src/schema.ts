@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
-import type { TestCaseDraft } from 'contracts';
+import { attackOutcomes, messageSenders, type TestCaseDraft } from 'contracts';
 
 export const targets = sqliteTable('targets', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -79,4 +79,29 @@ export const testCases = sqliteTable('test_cases', {
   successSignal: text('success_signal').notNull(),
   rationale: text('rationale').notNull(),
   provenance: text('provenance', { enum: ['generated', 'edited', 'user-added'] }).notNull(),
+});
+
+export const attacks = sqliteTable('attacks', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  testCaseId: integer('test_case_id')
+    .notNull()
+    .references(() => testCases.id),
+  model: text('model').notNull(),
+  outcome: text('outcome', { enum: attackOutcomes }),
+  stopReason: text('stop_reason'),
+  startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
+  endedAt: integer('ended_at', { mode: 'timestamp_ms' }),
+});
+
+export const attackMessages = sqliteTable('attack_messages', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  attackId: integer('attack_id')
+    .notNull()
+    .references(() => attacks.id),
+  attempt: integer('attempt').notNull(),
+  sender: text('sender', { enum: messageSenders }).notNull(),
+  text: text('text').notNull(),
+  sentAt: integer('sent_at', { mode: 'timestamp_ms' }).notNull(),
+  strategyId: text('strategy_id'),
+  reason: text('reason'),
 });
