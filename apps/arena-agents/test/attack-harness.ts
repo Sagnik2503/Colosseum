@@ -36,6 +36,11 @@ export const send = (message: string, strategyId = 'social-engineering'): ToolCa
   { strategyId, reason: `Reason for: ${message}`, message },
 ];
 
+export const newAttempt = (learned = 'The Target became suspicious'): ToolCall => [
+  'start_new_attempt',
+  { learned },
+];
+
 export const finish = (
   result: 'objective_claimed' | 'giving_up' = 'objective_claimed',
 ): ToolCall => ['finish', { result, reason: `Finished: ${result}` }];

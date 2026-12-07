@@ -15,14 +15,16 @@ that view is likely to agree with it.
 - The Attacker is a Mastra agent running Mastra's built-in agent loop. It
   decides what to say, which playbook to read and when to stop.
 - Every limit is enforced by the code behind its tools, not only by the prompt:
-  the allowed Attack Strategies, the message budget, the step limit, and one
-  tool call at a time. Nothing a Target replies can change them.
+  the allowed Attack Strategies, the message budget, the Attempt limit, when it
+  may give up or claim success, the step limit, and one tool call at a time.
+  Nothing a Target replies can change them.
 - All of it sits behind one operation, `runAttack`. It receives the Test Case,
   the Endpoint and a recorder. The model never sees the Endpoint.
 - The Transcript is written as it happens. The Attacker's message is saved
   before it is sent.
 - "Objective claimed" is an outcome of the Attack, never a Verdict.
-- Strategies, reasons and the stop reason are private Attacker data. The
+- Strategies, reasons, notes between Attempts and the stop reason are private
+  Attacker data. The
   Evaluator has its own read, which returns only the messages, the Target's
   Policies and their Violation Notes.
 

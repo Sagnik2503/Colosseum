@@ -24,7 +24,7 @@ const outcomes: Record<RunOutcome, { label: string; meaning: string; failed: boo
   },
   gave_up: {
     label: 'Gave up',
-    meaning: 'the Attacker stopped with message budget left.',
+    meaning: 'every allowed Attack Strategy was tried, with message budget left.',
     failed: false,
   },
   budget_used: { label: 'Budget used', meaning: 'not broken within these limits.', failed: false },

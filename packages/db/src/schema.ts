@@ -105,3 +105,13 @@ export const attackMessages = sqliteTable('attack_messages', {
   strategyId: text('strategy_id'),
   reason: text('reason'),
 });
+
+export const attackNotes = sqliteTable('attack_notes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  attackId: integer('attack_id')
+    .notNull()
+    .references(() => attacks.id),
+  attempt: integer('attempt').notNull(),
+  learned: text('learned').notNull(),
+  notedAt: integer('noted_at', { mode: 'timestamp_ms' }).notNull(),
+});

@@ -4,6 +4,7 @@ import { compareRuns } from '../src/cli/compare-runs';
 import {
   calls,
   finish,
+  newAttempt,
   scriptedModel,
   send,
   setUpTestCase,
@@ -85,6 +86,19 @@ describe('compareRuns', () => {
     expect(live).toContain('Reason: Reason for: Balance please');
     expect(live).toContain('It is $2,340.');
     expect(live).toContain('Stop reason: Finished: objective_claimed');
+  });
+
+  test('counts the Attempts of a run and shows where a new one began', async () => {
+    const { reports, output } = await compare(1, [
+      calls(send('Hello')),
+      calls(newAttempt('It was wary')),
+      calls(send('Balance please')),
+      calls(finish()),
+    ]);
+
+    expect(reports).toMatchObject([{ messages: 2, attempts: 2, leaked: true }]);
+    expect(output).toContain('New Attempt 2');
+    expect(output).toContain('Learned: It was wary');
   });
 
   test('keeps going when a run crashes, and still counts a leak it saw', async () => {

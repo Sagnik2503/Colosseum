@@ -12,6 +12,7 @@ export type {
   AttackMessage,
   AttackRecorder,
   AttackStore,
+  AttemptNote,
   EvaluationRecord,
   SavedAttack,
   SavedAttackMessage,
