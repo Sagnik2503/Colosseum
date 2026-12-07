@@ -6,9 +6,10 @@
   "private": true,
   "scripts": {
     "dev": "mastra dev",
-    "build": "mastra build",
+    "build": "mastra build && mkdir -p .mastra/output/node_modules/attack-library && cp -R ../../packages/attack-library/package.json ../../packages/attack-library/playbooks .mastra/output/node_modules/attack-library/",
     "start": "mastra start",
-    "test": "vitest run"
+    "test": "vitest run",
+    "attack": "tsx --env-file-if-exists=.env src/cli/attack.ts"
   },
   "keywords": [],
   "author": "",
@@ -29,7 +30,10 @@
   },
   "devDependencies": {
     "@types/node": "latest",
+    "db": "workspace:*",
     "mastra": "latest",
+    "practice-bot": "workspace:*",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }

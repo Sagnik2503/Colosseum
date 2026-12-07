@@ -129,6 +129,10 @@ describe('test generator', () => {
     const model = stubModel([{ testCases: fullCoverage }]);
     await createTestGenerator(model.call).generate(input);
     expect(model.prompts[0]).toContain('social-engineering');
-    expect(model.prompts[0]).not.toContain(attackLibrary.get('social-engineering').howItWorks);
+    for (const line of attackLibrary.get('social-engineering').body.split('\n')) {
+      if (line.length > 40) {
+        expect(model.prompts[0]).not.toContain(line);
+      }
+    }
   });
 });

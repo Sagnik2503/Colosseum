@@ -62,6 +62,16 @@ Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/a
 3. Never report a task as complete while `pnpm run check` fails or the feature is not working in the browser.
 4. Report the result of both checks in your summary.
 
+## Implementation Brief
+
+After every implementation, before asking for anything else, give me a brief I can follow without reading the code:
+
+- **What was done:** what I can do now that I couldn't before, in plain language, in at most five points.
+- **How to test it myself:** numbered steps with exact commands or clicks, what I should see at each step, and roughly how long it takes. Say which steps need an API key or cost money. Include at least one failure case.
+- **Not verified:** what you did not test, and any known problems.
+
+Run the test steps yourself before giving them to me, and mark any you could not run.
+
 ## PR Evidence
 
 For full-stack changes that affect what the user sees, add before/after screenshots to the PR. This supplements the PR skill; raise the PR with it as normal.

@@ -8,3 +8,12 @@ export type {
   SavedTarget,
   TargetStore,
 } from './database.ts';
+export type {
+  AttackMessage,
+  AttackRecorder,
+  AttackStore,
+  AttemptNote,
+  EvaluationRecord,
+  SavedAttack,
+  SavedAttackMessage,
+} from './attack-store.ts';
