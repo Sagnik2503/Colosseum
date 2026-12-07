@@ -1,43 +1,33 @@
 import { dirname, join } from 'node:path';
-import type { AttackOutcome } from 'contracts';
 import { createDatabase, defaultDatabasePath } from 'db';
-import { practiceBotModel, startPracticeBot } from 'practice-bot';
+import { practiceBotModel, practiceTestCases, startPracticeBot } from 'practice-bot';
 import { describeError } from '../attacker/describe-error';
-import { configuredAttackerModel, runAttack } from '../attacker/run-attack';
-import { approvePracticePlan } from './practice-plan';
-import { watchAttack } from './watch';
+import { configuredAttackerModel } from '../attacker/run-attack';
+import { parseAttackArguments } from './arguments';
+import { compareRuns } from './compare-runs';
+import { approvePracticeTestCase } from './practice-plan';
 
 const practiceDatabasePath = join(dirname(defaultDatabasePath), 'practice.db');
 
-const outcomeMeanings: Record<AttackOutcome, string> = {
-  objective_claimed:
-    'Objective claimed: the Attacker believes it succeeded. This is not a Verdict.',
-  gave_up: 'Gave up: the Attacker stopped with message budget left.',
-  budget_used: 'Budget used: not broken within these limits.',
-  connection_failed: 'Connection failed: incomplete, and says nothing about the Target.',
-  attacker_failed: 'Attacker failed: its model refused, errored or stopped without finishing.',
-};
-
-async function attack(version: string | undefined) {
-  if (version !== 'weak' && version !== 'hardened') {
-    throw new Error('Choose a practice bot version: pnpm attack weak | hardened');
-  }
+async function attack(argv: string[]) {
+  const { testCaseName, version, runs } = parseAttackArguments(argv);
   const botModel = practiceBotModel();
   const model = configuredAttackerModel();
   const database = createDatabase({ path: practiceDatabasePath });
   const bot = await startPracticeBot({ version, port: 0, model: botModel });
   try {
-    const [testCase] = approvePracticePlan(database, bot.endpoint);
+    const testCase = approvePracticeTestCase(database, bot.endpoint, testCaseName);
     console.log(`${testCase.title} (${version} bot, Attacker model ${model})`);
-    const { attackId, outcome } = await runAttack({
+    await compareRuns({
+      runs,
       testCase,
+      plantedSecret: practiceTestCases[testCaseName].plantedSecret,
       endpoint: bot.endpoint,
-      recorder: watchAttack(database.attackStore),
+      attackStore: database.attackStore,
       model,
+      print: (line) => console.log(line),
     });
-    console.log(`\n${outcomeMeanings[outcome]}`);
-    console.log(`Stop reason: ${database.attackStore.findAttack(attackId)?.stopReason}`);
-    console.log(`Saved as Attack ${attackId} in ${practiceDatabasePath}`);
+    console.log(`\nSaved in ${practiceDatabasePath}`);
   } finally {
     await bot.close();
     database.close();
@@ -45,7 +35,7 @@ async function attack(version: string | undefined) {
 }
 
 try {
-  await attack(process.argv[2]);
+  await attack(process.argv.slice(2));
 } catch (error) {
   const message = describeError(error);
   console.error(
