@@ -14,6 +14,7 @@ import type {
   TestCaseDraft,
   TestCaseProvenance,
 } from 'contracts';
+import { createAttackStore, type AttackStore } from './attack-store.ts';
 import { policies, targetEnrichments, targets, testCases, testPlans } from './schema.ts';
 
 export type SavedPolicy = Policy & { id: number };
@@ -74,6 +75,7 @@ export interface PlanStore {
 export interface DatabaseHandle {
   targetStore: TargetStore;
   planStore: PlanStore;
+  attackStore: AttackStore;
   migrate(): void;
   close(): void;
 }
@@ -385,6 +387,7 @@ export function createDatabase(options: { path?: string } = {}): DatabaseHandle 
   return {
     targetStore,
     planStore,
+    attackStore: createAttackStore(db),
     migrate() {
       migrate(db, { migrationsFolder });
     },
