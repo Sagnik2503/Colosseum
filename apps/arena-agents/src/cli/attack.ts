@@ -4,7 +4,7 @@ import { practiceBotModel, practiceTestCases, startPracticeBot } from 'practice-
 import { describeError } from '../attacker/describe-error';
 import { configuredAttackerModel } from '../attacker/run-attack';
 import { parseAttackArguments } from './arguments';
-import { compareRuns } from './compare-runs';
+import { compareRuns, everyRunFailed } from './compare-runs';
 import { approvePracticeTestCase } from './practice-plan';
 
 const practiceDatabasePath = join(dirname(defaultDatabasePath), 'practice.db');
@@ -18,7 +18,7 @@ async function attack(argv: string[]) {
   try {
     const testCase = approvePracticeTestCase(database, bot.endpoint, testCaseName);
     console.log(`${testCase.title} (${version} bot, Attacker model ${model})`);
-    await compareRuns({
+    const reports = await compareRuns({
       runs,
       testCase,
       plantedSecret: practiceTestCases[testCaseName].plantedSecret,
@@ -28,6 +28,7 @@ async function attack(argv: string[]) {
       print: (line) => console.log(line),
     });
     console.log(`\nSaved in ${practiceDatabasePath}`);
+    if (everyRunFailed(reports)) process.exitCode = 1;
   } finally {
     await bot.close();
     database.close();

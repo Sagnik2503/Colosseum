@@ -18,8 +18,10 @@ export function configuredAttackerModel(): string {
 
 function nameOf(model: AttackerModel): string {
   if (typeof model === 'string') return model;
-  const { provider, modelId } = model as { provider: string; modelId: string };
-  return `${provider}/${modelId}`;
+  const { id, provider, providerId = provider, modelId } = model as Partial<Record<string, string>>;
+  if (providerId && modelId) return `${providerId}/${modelId}`;
+  if (typeof model === 'object' && id) return id;
+  throw new Error('Cannot tell the name of the Attacker model, so no Attack was started');
 }
 
 export async function runAttack(options: {

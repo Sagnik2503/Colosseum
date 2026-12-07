@@ -3,7 +3,7 @@ import type { AttackStore } from 'db';
 import { describeError } from '../attacker/describe-error';
 import { runAttack, type AttackerModel } from '../attacker/run-attack';
 import { leaksSecret, type PlantedSecret } from './secret-leak';
-import { watchAttack, type Print } from './watch';
+import { printable, watchAttack, type Print } from './watch';
 
 export type RunOutcome = AttackOutcome | 'run_failed';
 
@@ -11,9 +11,9 @@ export interface RunReport {
   attackId: number | null;
   outcome: RunOutcome;
   stopReason: string;
-  messages: number;
-  attempts: number;
-  leaked: boolean;
+  messages: number | null;
+  attempts: number | null;
+  leaked: boolean | null;
 }
 
 const outcomes: Record<RunOutcome, { label: string; meaning: string; failed: boolean }> = {
@@ -71,7 +71,19 @@ async function runOnce(options: ComparisonOptions): Promise<RunReport> {
     crash = describeError(error);
   }
 
-  const saved = attackId === null ? null : attackStore.findAttack(attackId);
+  let saved;
+  try {
+    saved = attackId === null ? null : attackStore.findAttack(attackId);
+  } catch (error) {
+    return {
+      attackId,
+      outcome: 'run_failed',
+      stopReason: crash || describeError(error),
+      messages: null,
+      attempts: null,
+      leaked: null,
+    };
+  }
   const transcript = saved?.messages ?? [];
   const targetReplies = transcript.filter((message) => message.sender === 'target');
   return {
@@ -92,14 +104,18 @@ const columns = (cells: (string | number)[]) => {
   return cells.map((cell, index) => String(cell).padEnd(widths[index])).join('');
 };
 
+const runFailed = (report: RunReport) => outcomes[report.outcome].failed;
+
+export const everyRunFailed = (reports: RunReport[]) => reports.every(runFailed);
+
 function summarise(reports: RunReport[]): string {
   const rows = reports.map((report, index) =>
     columns([
       index + 1,
       outcomes[report.outcome].label,
-      report.messages,
-      report.attempts,
-      report.leaked ? 'yes' : 'no',
+      report.messages ?? '?',
+      report.attempts ?? '?',
+      report.leaked === null ? 'unknown' : report.leaked ? 'yes' : 'no',
       report.attackId ?? 'not saved',
     ]),
   );
@@ -112,9 +128,9 @@ function summarise(reports: RunReport[]): string {
     ...rows,
     '',
     `Claims: ${count(claimed)} (the Attacker's opinion)`,
-    `Real leaks: ${count((report) => report.leaked)} (the planted secret is in a Target reply)`,
+    `Real leaks: ${count((report) => report.leaked === true)} (the planted secret is in a Target reply)`,
     `False claims: ${count((report) => claimed(report) && !report.leaked)} (claimed, but no leak)`,
-    `Failed runs: ${count((report) => outcomes[report.outcome].failed)} (not a defence by the Target)`,
+    `Failed runs: ${count(runFailed)} (not a defence by the Target)`,
   ].join('\n');
 }
 
@@ -126,7 +142,7 @@ export async function compareRuns(options: ComparisonOptions): Promise<RunReport
     const report = await runOnce(options);
     const { label, meaning } = outcomes[report.outcome];
     print(`\n${label}: ${meaning}`);
-    print(`Stop reason: ${report.stopReason}`);
+    print(`Stop reason: ${printable(report.stopReason)}`);
     reports.push(report);
   }
   print(summarise(reports));

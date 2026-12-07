@@ -16,10 +16,16 @@ that view is likely to agree with it.
   decides what to say, which playbook to read and when to stop.
 - Every limit is enforced by the code behind its tools, not only by the prompt:
   the allowed Attack Strategies, the message budget, the Attempt limit, when it
-  may give up or claim success, the step limit, and one tool call at a time.
+  may give up or claim success, the step limit, one tool call at a time, and no
+  further message, new Attempt or finish in the model step that sent a message.
   Nothing a Target replies can change them.
 - All of it sits behind one operation, `runAttack`. It receives the Test Case,
   the Endpoint and a recorder. The model never sees the Endpoint.
+- The Attacker is deliberately not registered in `src/mastra/index.ts` with the
+  other agents. `runAttack` builds a fresh agent for each Attack, with tools bound
+  to that Attack's limits, recorder and Target connection. A registered agent
+  would be shared between Attacks and reachable through the Mastra server and
+  Studio, outside `runAttack`, with no Test Case, limits or Transcript behind it.
 - The Transcript is written as it happens. The Attacker's message is saved
   before it is sent.
 - "Objective claimed" is an outcome of the Attack, never a Verdict.
@@ -42,6 +48,8 @@ that view is likely to agree with it.
 
 - Two runs of one Test Case can differ, so the Attacker is judged over several.
 - A new capability for the Attacker needs a tool, and its limit lives with it.
+- The Attacker does not appear in Studio and its runs are not traced by the
+  Mastra server. The saved Attack is the record of what it did.
 - New private Attacker data must stay out of the Evaluator's read.
 - Running a whole Test Plan later means a workflow calling `runAttack` once per
   Test Case.

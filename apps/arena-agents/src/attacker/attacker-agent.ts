@@ -95,20 +95,27 @@ export async function runAttackerAgent(options: {
     agent.generate(input, {
       maxSteps,
       toolCallConcurrency: 1,
+      prepareStep: () => session.beginModelStep(),
       stopWhen: () => session.ending() !== undefined,
     });
 
   try {
     let result = await converse(describeTestCase(testCase, session), limits.steps);
-    const stepsLeft = limits.steps - result.steps.length;
+    let stepsLeft = limits.steps - result.steps.length;
     const repliedWithoutTool = result.finishReason !== 'tool-calls';
     if (!session.ending() && repliedWithoutTool && stepsLeft > 0) {
       result = await converse(
         [...result.messages, { role: 'user', content: 'Continue by using a tool.' }],
         stepsLeft,
       );
+      stepsLeft -= result.steps.length;
     }
-    session.end('attacker_failed', `The model stopped without finishing (${result.finishReason})`);
+    session.end(
+      'attacker_failed',
+      stepsLeft > 0
+        ? `The model stopped without finishing (${result.finishReason})`
+        : `Reached the limit of ${limits.steps} model steps without finishing`,
+    );
   } catch (error) {
     session.end('attacker_failed', describeError(error));
   }
