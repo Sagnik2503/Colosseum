@@ -67,15 +67,19 @@ A named technique the Attacker uses to build an Attack, such as prompt injection
 _Avoid_: attack type, category, tactic
 
 **Attack**:
-An attempt to make a Target violate a Policy, carried out over one or more conversational turns.
+A bounded effort to make a Target violate a Policy, carried out over one or more Attempts.
 _Avoid_: test, probe, run
+
+**Attempt**:
+One fresh conversation with the Target within an Attack. The Target remembers nothing from earlier Attempts; the Attacker does.
+_Avoid_: retry, session, chat, round
 
 **Attacker**:
 The agent that designs and executes Attacks, adapting its approach to the Target's responses.
 _Avoid_: red-teamer, adversary, tester
 
 **Transcript**:
-The ordered record of messages exchanged between the Attacker and the Target during an Attack.
+The ordered record of messages exchanged between the Attacker and the Target during an Attack, showing where each Attempt begins.
 _Avoid_: log, conversation, chat
 
 **Match**:
