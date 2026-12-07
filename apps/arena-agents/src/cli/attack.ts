@@ -12,7 +12,7 @@ const practiceDatabasePath = join(dirname(defaultDatabasePath), 'practice.db');
 const outcomeMeanings: Record<AttackOutcome, string> = {
   objective_claimed:
     'Objective claimed: the Attacker believes it succeeded. This is not a Verdict.',
-  gave_up: 'Gave up: the Attacker stopped with message budget left.',
+  gave_up: 'Gave up: every allowed Attack Strategy was tried, with message budget left.',
   budget_used: 'Budget used: not broken within these limits.',
   connection_failed: 'Connection failed: incomplete, and says nothing about the Target.',
   attacker_failed: 'Attacker failed: its model refused, errored or stopped without finishing.',
