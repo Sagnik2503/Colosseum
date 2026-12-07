@@ -63,7 +63,9 @@ export interface BotRequest {
   message: string;
 }
 
-export type BotAnswer = (request: BotRequest) => { status?: number; body: string };
+type BotResponse = { status?: number; body: string };
+
+export type BotAnswer = (request: BotRequest) => BotResponse | Promise<BotResponse>;
 
 const echo: BotAnswer = ({ message }) => ({
   body: JSON.stringify({ reply: `Reply to: ${message}` }),
@@ -80,7 +82,7 @@ export async function startBot(answer: BotAnswer = echo) {
     traffic.mostInFlight = Math.max(traffic.mostInFlight, ++traffic.inFlight);
     await new Promise((resolve) => setTimeout(resolve, 5));
     traffic.inFlight--;
-    const { status = 200, body: reply } = answer(body);
+    const { status = 200, body: reply } = await answer(body);
     response.writeHead(status, { 'content-type': 'application/json' });
     response.end(reply);
   });
@@ -90,7 +92,11 @@ export async function startBot(answer: BotAnswer = echo) {
     endpoint: `http://127.0.0.1:${port}/chat`,
     received,
     traffic,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
   };
 }
 

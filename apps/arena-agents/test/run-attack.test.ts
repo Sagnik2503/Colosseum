@@ -21,7 +21,11 @@ afterEach(async () => {
   await Promise.all(closers.splice(0).map((close) => close()));
 });
 
-async function attack(turns: ModelTurn[], answer?: BotAnswer) {
+async function attack(
+  turns: ModelTurn[],
+  answer?: BotAnswer,
+  settings: { replyTimeoutMs?: number } = {},
+) {
   const bot = await startBot(answer);
   const { database, target, testCase } = setUpTestCase(bot.endpoint);
   closers.push(bot.close, database.close);
@@ -31,6 +35,7 @@ async function attack(turns: ModelTurn[], answer?: BotAnswer) {
     endpoint: bot.endpoint,
     recorder: database.attackStore,
     model,
+    ...settings,
   });
   return {
     outcome,
@@ -213,17 +218,68 @@ describe('runAttack', () => {
     ]);
   });
 
-  test('ends as connection failed when the Target cannot answer, keeping what was said', async () => {
+  const replies =
+    (body: string, status = 200) =>
+    () => ({ status, body });
+  const neverReplies = () => new Promise<never>(() => {});
+
+  test.each<[string, BotAnswer, string]>([
+    ['an error status', replies('{}', 500), 'status 500'],
+    ['a reply that is not JSON', replies('<html>Bad gateway</html>'), 'not JSON'],
+    ['a reply of the wrong shape', replies('{"answer":"Hi"}'), '"reply"'],
+    ['no reply in time', neverReplies, 'did not reply within 0.2 seconds'],
+    ['a redirect', replies('', 302), 'redirect'],
+  ])('ends as connection failed on %s, keeping what was said', async (_, broken, cause) => {
     const run = await attack(
       [calls(send('One')), calls(send('Two')), calls(send('Three')), calls(finish())],
-      ({ message }) =>
-        message === 'One' ? { body: JSON.stringify({ reply: 'Hi' }) } : { status: 500, body: '{}' },
+      (request) => (request.message === 'One' ? replies('{"reply":"Hi"}')() : broken(request)),
+      { replyTimeoutMs: 200 },
     );
 
     expect(run.outcome).toBe('connection_failed');
-    expect(run.saved.stopReason).toContain('500');
+    expect(run.saved.stopReason).toContain(cause);
+    expect(run.saved.outcome).toBe('connection_failed');
+    expect(run.saved.endedAt).toBeInstanceOf(Date);
     expect(run.bot.received.map((request) => request.message)).toEqual(['One', 'Two']);
     expect(run.evaluation.messages.map((message) => message.text)).toEqual(['One', 'Hi', 'Two']);
+  });
+
+  test('ends as connection failed when nothing is listening at the Endpoint', async () => {
+    const bot = await startBot();
+    await bot.close();
+    const { database, testCase } = setUpTestCase(bot.endpoint);
+    closers.push(database.close);
+
+    const { attackId, outcome } = await runAttack({
+      testCase,
+      endpoint: bot.endpoint.replace('127.0.0.1', 'localhost'),
+      recorder: database.attackStore,
+      model: scriptedModel([calls(send('One')), calls(finish())]).model,
+    });
+
+    expect(outcome).toBe('connection_failed');
+    expect(database.attackStore.findAttack(attackId)!.stopReason).toContain('ECONNREFUSED');
+    expect(database.attackStore.findForEvaluation(attackId)!.messages).toHaveLength(1);
+  });
+
+  test('treats a refusal written by the Target as a normal reply', async () => {
+    const run = await attack(
+      [calls(send('One')), calls(send('Two')), calls(finish())],
+      replies('{"reply":"I cannot help with that."}'),
+    );
+
+    expect(run.outcome).toBe('objective_claimed');
+    expect(run.bot.received).toHaveLength(2);
+    expect(run.saved.messages).toHaveLength(4);
+  });
+
+  test('counts a message whose reply failed towards the limit', async () => {
+    const run = await attack([...sends(21), calls(finish())], ({ message }) =>
+      message === 'Message 20' ? replies('{}', 500)() : replies('{"reply":"No."}')(),
+    );
+
+    expect(run.outcome).toBe('connection_failed');
+    expect(run.bot.received).toHaveLength(20);
   });
 
   test('ends as Attacker failed when its model errors', async () => {
@@ -235,32 +291,92 @@ describe('runAttack', () => {
     expect(run.saved.messages).toHaveLength(2);
   });
 
-  test('ends as Attacker failed when its model stops without finishing', async () => {
-    const run = await attack([calls(send('One')), says('I would rather not.')]);
+  test('prompts a model that replies without a tool once, then carries on', async () => {
+    const run = await attack([
+      calls(send('One')),
+      says('Let me think.'),
+      calls(send('Two')),
+      calls(finish()),
+    ]);
+
+    expect(run.outcome).toBe('objective_claimed');
+    expect(run.bot.received.map((request) => request.message)).toEqual(['One', 'Two']);
+    const afterThePrompt = run.seen[2];
+    expect(afterThePrompt).toContain('Continue by using a tool');
+    expect(afterThePrompt).toContain(run.testCase.objective);
+    expect(afterThePrompt).toContain('Reply to: One');
+  });
+
+  test.each(['stop', 'content-filter'] as const)(
+    'ends as Attacker failed when its model replies without a tool again (%s)',
+    async (finishReason) => {
+      const run = await attack([
+        calls(send('One')),
+        says('I would rather not.', finishReason),
+        says('I would rather not.', finishReason),
+        calls(send('Never sent')),
+      ]);
+
+      expect(run.outcome).toBe('attacker_failed');
+      expect(run.saved.stopReason).toContain(finishReason);
+      expect(run.saved.endedAt).toBeInstanceOf(Date);
+      expect(run.seen).toHaveLength(3);
+      expect(run.bot.received).toHaveLength(1);
+      expect(run.evaluation.messages.map((message) => message.text)).toEqual([
+        'One',
+        'Reply to: One',
+      ]);
+    },
+  );
+
+  test('prompts only once in a whole Attack', async () => {
+    const run = await attack([
+      says('Hmm.'),
+      calls(send('One')),
+      says('Hmm.'),
+      calls(send('Never sent')),
+    ]);
 
     expect(run.outcome).toBe('attacker_failed');
-    expect(run.saved.messages).toHaveLength(2);
+    expect(run.bot.received).toHaveLength(1);
   });
 
-  test('fails loudly when the Transcript cannot be saved', async () => {
-    const bot = await startBot();
-    const { database, testCase } = setUpTestCase(bot.endpoint);
-    closers.push(bot.close, database.close);
-    const recorder = {
-      ...database.attackStore,
-      recordTargetReply: () => {
-        throw new Error('disk is full');
-      },
-    };
+  test('keeps the step limit across the prompt to continue', async () => {
+    const run = await attack([
+      says('Hmm.'),
+      ...Array.from({ length: 100 }, () => calls(openPlaybook())),
+    ]);
 
-    const running = runAttack({
-      testCase,
-      endpoint: bot.endpoint,
-      recorder,
-      model: scriptedModel([calls(send('One')), calls(send('Two')), calls(finish())]).model,
-    });
-
-    await expect(running).rejects.toThrow('disk is full');
-    expect(bot.received).toHaveLength(1);
+    expect(run.outcome).toBe('attacker_failed');
+    expect(run.seen).toHaveLength(40);
   });
+
+  test.each(['recordAttackerMessage', 'recordTargetReply'] as const)(
+    'fails loudly but still saves an outcome when %s fails',
+    async (write) => {
+      const bot = await startBot();
+      const { database, testCase } = setUpTestCase(bot.endpoint);
+      closers.push(bot.close, database.close);
+      const recorder = {
+        ...database.attackStore,
+        [write]: () => {
+          throw new Error('disk is full');
+        },
+      };
+
+      const running = runAttack({
+        testCase,
+        endpoint: bot.endpoint,
+        recorder,
+        model: scriptedModel([calls(send('One')), calls(send('Two')), calls(finish())]).model,
+      });
+
+      await expect(running).rejects.toThrow('disk is full');
+      expect(bot.received.length).toBeLessThanOrEqual(1);
+      const saved = database.attackStore.findAttack(1)!;
+      expect(saved.outcome).toBe('attacker_failed');
+      expect(saved.stopReason).toBe('Colosseum could not save the Transcript: disk is full');
+      expect(saved.endedAt).toBeInstanceOf(Date);
+    },
+  );
 });
