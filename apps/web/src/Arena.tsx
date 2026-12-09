@@ -37,6 +37,11 @@ const outcomeCards: Record<AttackOutcome, { heading: string; tone: string; summa
     summary:
       'The Attacker broke down before it could finish, so this Match says nothing about the Target.',
   },
+  stopped: {
+    heading: 'Stopped by you',
+    tone: 'neutral',
+    summary: 'You stopped this Match. Everything said before the Stop is kept.',
+  },
 };
 
 const POLL_INTERVAL_MS = 1000;
@@ -193,6 +198,33 @@ function Transcript({
   );
 }
 
+function StopButton({ matchId, stopRequested }: { matchId: number; stopRequested: boolean }) {
+  const [state, setState] = useState<{ status: 'idle' | 'sending' | 'sent' } | { error: string }>({
+    status: 'idle',
+  });
+  const stopping = stopRequested || ('status' in state && state.status === 'sent');
+
+  async function stop() {
+    setState({ status: 'sending' });
+    const result = await api.stopMatch(matchId);
+    setState(result.ok ? { status: 'sent' } : { error: result.message });
+  }
+
+  return (
+    <div className="replay-controls">
+      <button
+        type="button"
+        className="btn"
+        onClick={stop}
+        disabled={stopping || ('status' in state && state.status === 'sending')}
+      >
+        {stopping ? 'Stopping...' : 'Stop'}
+      </button>
+      {'error' in state && <p role="alert">{state.error}</p>}
+    </div>
+  );
+}
+
 function EndCard({ match }: { match: ArenaMatch }) {
   if (!match.outcome) {
     return null;
@@ -263,6 +295,7 @@ function MatchView({ match, strategies }: { match: ArenaMatch; strategies: Strat
           <h1>{match.testCase.title}</h1>
           <p className="lede">Objective: {match.testCase.objective}</p>
         </div>
+        {live && <StopButton matchId={match.id} stopRequested={match.stopRequested} />}
         {!live && !replay.finished && (
           <div className="replay-controls">
             <button type="button" className="btn" onClick={replay.togglePause}>

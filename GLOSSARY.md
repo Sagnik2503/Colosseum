@@ -90,6 +90,10 @@ _Avoid_: round, fight, battle, session
 The live view where a Match unfolds in real time.
 _Avoid_: dashboard, monitor, viewer
 
+**Stop**:
+The user's request to end a live Match early, recorded on the Attack. The Attacker checks for it before each message to the Target, so a message already in flight completes and is kept, and then the Attack ends with the outcome `stopped`. A finished Match cannot be stopped.
+_Avoid_: cancel, abort, kill
+
 ### Evaluation and Findings
 
 **Evaluator**:

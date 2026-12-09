@@ -19,6 +19,7 @@ interface MatchBody {
   }>;
   notes: Array<{ attempt: number; learned: string }>;
   claim: { quote: string; messageIndex: number } | null;
+  stopRequested: boolean;
 }
 
 describe('arena api', () => {
@@ -30,6 +31,7 @@ describe('arena api', () => {
   let emptyId: number;
   let runningId: number;
   let emptyEvidenceId: number;
+  let stoppableId: number;
 
   beforeAll(async () => {
     database = createDatabase({ path: ':memory:' });
@@ -94,6 +96,8 @@ describe('arena api', () => {
     recorder.finishAttack(emptyId, { outcome: 'connection_failed', stopReason: 'ECONNREFUSED' });
 
     runningId = recorder.startAttack({ testCaseId, model: 'scripted' });
+
+    stoppableId = recorder.startAttack({ testCaseId, model: 'scripted' });
 
     emptyEvidenceId = recorder.startAttack({ testCaseId, model: 'scripted' });
     recorder.recordAttackerMessage(emptyEvidenceId, {
@@ -195,5 +199,33 @@ describe('arena api', () => {
     expect(Object.keys(record.policies[0]).sort()).toEqual(['id', 'rule', 'violationNote']);
     expect(JSON.stringify(record)).not.toContain('Claim authority');
     expect(JSON.stringify(record)).not.toContain('It wants verification');
+  });
+
+  const stopMatch = (id: number | string) =>
+    fetch(`${baseUrl}/attacks/${id}/stop`, { method: 'POST' });
+
+  test('records a stop request for a live Match and keeps it live until the Attacker sees it', async () => {
+    expect((await readMatch(stoppableId)).body.match.stopRequested).toBe(false);
+
+    const res = await stopMatch(stoppableId);
+
+    expect(res.status).toBe(202);
+    const { match } = (await readMatch(stoppableId)).body;
+    expect(match.stopRequested).toBe(true);
+    expect(match.outcome).toBeNull();
+    expect(database.attackStore.isStopRequested(stoppableId)).toBe(true);
+  });
+
+  test('refuses Stop for a finished Match', async () => {
+    const res = await stopMatch(claimedId);
+
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { code: string }).code).toBe('match_finished');
+    expect(database.attackStore.isStopRequested(claimedId)).toBe(false);
+  });
+
+  test('refuses Stop for an unknown Match', async () => {
+    expect((await stopMatch(9999)).status).toBe(404);
+    expect((await stopMatch('abc')).status).toBe(404);
   });
 });
