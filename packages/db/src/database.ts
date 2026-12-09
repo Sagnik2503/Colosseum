@@ -1,10 +1,10 @@
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { and, asc, desc, eq, ne } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import type {
   Enrichment,
   Policy,
@@ -80,7 +80,17 @@ export interface DatabaseHandle {
   close(): void;
 }
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+export function findRepoRoot(startFolder: string): string {
+  let folder = resolve(startFolder);
+  while (!existsSync(join(folder, 'pnpm-workspace.yaml'))) {
+    const parent = dirname(folder);
+    if (parent === folder) return process.cwd();
+    folder = parent;
+  }
+  return folder;
+}
+
+const repoRoot = findRepoRoot(dirname(fileURLToPath(import.meta.url)));
 export const defaultDatabasePath = resolve(repoRoot, 'data/colosseum.db');
 
 const migrationsFolder = fileURLToPath(new URL('../drizzle', import.meta.url));
