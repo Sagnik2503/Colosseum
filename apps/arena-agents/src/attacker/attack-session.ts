@@ -145,6 +145,7 @@ export function createAttackSession(options: {
 
       conversation.push({ sender: 'target', text: reply });
       record(() => recorder.recordTargetReply(attackId, { attempt: attempt.number, text: reply }));
+      refuseIfEnded();
       return { reply, messagesLeft };
     },
 
@@ -172,6 +173,10 @@ export function createAttackSession(options: {
     },
 
     end,
+
+    honourStopRequest() {
+      refuseIfEnded();
+    },
 
     ending: () => ending,
 

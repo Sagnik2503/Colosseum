@@ -133,6 +133,17 @@ describe('start a Match api', () => {
     expect(started).toEqual([{ testCase: approvedCase, endpoint: 'http://localhost:8000/chat' }]);
   });
 
+  test('refuses a second Match while the Test Case has an unfinished Attack', async () => {
+    const attackId = database.attackStore.startAttack({ testCaseId: approvedCase.id, model: 'm' });
+    const res = await startMatch(targetId, approvedCase.id);
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { code: string }).code).toBe('match_in_progress');
+    expect(started).toEqual([]);
+
+    database.attackStore.finishAttack(attackId, { outcome: 'gave_up', stopReason: 'Done.' });
+    expect((await startMatch(targetId, approvedCase.id)).status).toBe(201);
+  });
+
   test('refuses to start before the plan is approved', async () => {
     const res = await startMatch(draftTargetId, draftCase.id);
     expect(res.status).toBe(409);

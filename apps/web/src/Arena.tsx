@@ -231,6 +231,11 @@ function StopButton({ matchId, stopRequested }: { matchId: number; stopRequested
   );
 }
 
+const endLabel = (outcome: AttackOutcome) =>
+  outcome === 'interrupted' || outcome === 'stopped'
+    ? 'This is not a Verdict.'
+    : "This is the Attacker's own account of how it stopped. It is not a Verdict.";
+
 function EndCard({ match }: { match: ArenaMatch }) {
   if (!match.outcome) {
     return null;
@@ -242,9 +247,7 @@ function EndCard({ match }: { match: ArenaMatch }) {
       <p>{card.summary}</p>
       {match.stopReason && <p className="end-reason">{match.stopReason}</p>}
       {match.claim && <blockquote className="end-quote">{match.claim.quote}</blockquote>}
-      <p className="end-label">
-        This is the Attacker's own account of how it stopped. It is not a Verdict.
-      </p>
+      <p className="end-label">{endLabel(match.outcome)}</p>
     </section>
   );
 }

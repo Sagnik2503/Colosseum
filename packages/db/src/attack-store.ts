@@ -1,5 +1,5 @@
 import { attackLimits, type AttackOutcome, type MessageSender } from 'contracts';
-import { asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { attackMessages, attackNotes, attacks, policies, testCases, testPlans } from './schema.ts';
 import type { SavedPolicy } from './database.ts';
@@ -93,7 +93,8 @@ export interface AttackStore extends AttackRecorder {
   findForEvaluation(attackId: number): EvaluationRecord | null;
   findForArena(attackId: number): ArenaMatch | null;
   listForTarget(targetId: number): MatchSummary[];
-  interruptUnfinished(): number;
+  interruptUnfinished(startedBefore: Date): number;
+  hasUnfinishedAttack(testCaseId: number): boolean;
   requestStop(attackId: number): StopRequestResult;
 }
 
@@ -165,11 +166,22 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
     finishAttack(attackId, ending) {
       db.update(attacks)
         .set({ ...ending, endedAt: new Date() })
-        .where(eq(attacks.id, attackId))
+        .where(and(eq(attacks.id, attackId), isNull(attacks.outcome)))
         .run();
     },
 
-    interruptUnfinished() {
+    hasUnfinishedAttack(testCaseId) {
+      return (
+        db
+          .select({ id: attacks.id })
+          .from(attacks)
+          .where(and(eq(attacks.testCaseId, testCaseId), isNull(attacks.outcome)))
+          .limit(1)
+          .get() !== undefined
+      );
+    },
+
+    interruptUnfinished(startedBefore) {
       return db
         .update(attacks)
         .set({
@@ -177,7 +189,7 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
           stopReason: 'The agents service restarted before this Match finished.',
           endedAt: new Date(),
         })
-        .where(isNull(attacks.outcome))
+        .where(and(isNull(attacks.outcome), lt(attacks.startedAt, startedBefore)))
         .run().changes;
     },
 

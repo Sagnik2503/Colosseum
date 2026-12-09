@@ -22,10 +22,8 @@ export async function handleStartAttack(
   try {
     return Response.json({ attackId: await startAttack(body.data) });
   } catch (error) {
-    return Response.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 },
-    );
+    console.error(`Could not start the Attack: ${describeError(error)}`);
+    return Response.json({ error: 'The Attack could not be started.' }, { status: 500 });
   }
 }
 
@@ -42,9 +40,11 @@ function sharedDatabaseStarter(): AttackStarter {
   return liveStarter;
 }
 
-export function interruptUnfinishedMatches(): number {
+const processStartedAt = new Date(Date.now() - process.uptime() * 1000);
+
+export function interruptUnfinishedMatches(startedBefore: Date = processStartedAt): number {
   try {
-    return sharedDatabase().attackStore.interruptUnfinished();
+    return sharedDatabase().attackStore.interruptUnfinished(startedBefore);
   } catch (error) {
     console.error(`Could not interrupt unfinished Matches: ${describeError(error)}`);
     return 0;

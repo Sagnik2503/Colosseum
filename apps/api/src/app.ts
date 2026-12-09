@@ -163,6 +163,12 @@ export function createApp(
         code: 'test_case_not_in_plan',
       });
     }
+    if (stores.attackStore.hasUnfinishedAttack(testCase.id)) {
+      return res.status(409).json({
+        error: 'This Test Case already has a Match in progress.',
+        code: 'match_in_progress',
+      });
+    }
     try {
       const { attackId } = await attackStarter.start({ testCase, endpoint: target.endpoint });
       return res.status(201).json({ attackId });

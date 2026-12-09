@@ -42,10 +42,10 @@ export function useReplay(total: number, live: boolean): Replay {
   }, []);
 
   useEffect(() => {
-    if (following) {
+    if (following && (live || revealed > 0)) {
       window.scrollTo({ top: document.documentElement.scrollHeight });
     }
-  }, [revealed, total, paused, finished, following]);
+  }, [revealed, total, paused, finished, following, live]);
 
   const togglePause = useCallback(() => setPaused((value) => !value), []);
   const skipToEnd = useCallback(() => {
