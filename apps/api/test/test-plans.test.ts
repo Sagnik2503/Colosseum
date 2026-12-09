@@ -93,7 +93,7 @@ describe('test plan api', () => {
             approvedRuns.push(runId);
           },
         };
-        const app = createApp(database, enricher, planner);
+        const app = createApp(database, enricher, planner, { check: async () => ({ ok: true }) });
         server = app.listen(0, () => {
           const { port } = server.address() as AddressInfo;
           baseUrl = `http://localhost:${port}`;

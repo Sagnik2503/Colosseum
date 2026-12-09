@@ -1186,3 +1186,25 @@ h2 {
     transform: none;
   }
 }
+
+.format-guide {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+
+.format-guide pre {
+  margin: 0.25rem 0 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  overflow-x: auto;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8125rem;
+}
+
+.format-label {
+  font-weight: 600;
+  font-size: 0.8125rem;
+}

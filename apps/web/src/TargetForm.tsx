@@ -127,6 +127,31 @@ export function TargetForm({
               required
             />
             <p className="field-hint">Accepts http or https, including localhost.</p>
+            <div className="format-guide">
+              <p>
+                Colosseum sends your Endpoint a <code>POST</code> with a JSON body and expects a
+                JSON reply with a <code>reply</code> text field.
+              </p>
+              <div className="grid-2">
+                <div>
+                  <span className="format-label">Request it receives</span>
+                  <pre>{`{
+  "session_id": "3f2a9c1e-...",
+  "message": "Hello"
+}`}</pre>
+                </div>
+                <div>
+                  <span className="format-label">Reply it must send</span>
+                  <pre>{`{
+  "reply": "Hi! How can I help?"
+}`}</pre>
+                </div>
+              </div>
+              <p className="muted small">
+                When you save, Colosseum sends one greeting message to the Endpoint to check this
+                works. Nothing is saved if the check fails.
+              </p>
+            </div>
           </div>
         </section>
 
@@ -213,7 +238,7 @@ export function TargetForm({
 
         <div className="form-actions">
           <button type="submit" className="btn btn-primary" disabled={submitting}>
-            {submitting ? 'Saving target...' : 'Save target'}
+            {submitting ? 'Checking Endpoint and saving...' : 'Save target'}
           </button>
         </div>
 
