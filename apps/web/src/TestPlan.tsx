@@ -100,13 +100,7 @@ function CoverageFilter({
   );
 }
 
-export function TestPlan({
-  target,
-  onApproved,
-}: {
-  target: TargetView;
-  onApproved: (approved: boolean) => void;
-}) {
+export function TestPlan({ target }: { target: TargetView }) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [plan, setPlan] = useState<PlanView | null>(null);
   const [strategies, setStrategies] = useState<Strategy[]>([]);
@@ -118,13 +112,9 @@ export function TestPlan({
   const [filter, setFilter] = useState<PolicyFilter>('all');
   const [savedNote, setSavedNote] = useState(false);
 
-  const applyPlan = useCallback(
-    (next: PlanView) => {
-      setPlan(next);
-      onApproved(next.status === 'approved');
-    },
-    [onApproved],
-  );
+  const applyPlan = useCallback((next: PlanView) => {
+    setPlan(next);
+  }, []);
 
   const [loadAttempt, setLoadAttempt] = useState(0);
 

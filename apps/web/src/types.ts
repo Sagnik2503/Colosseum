@@ -40,7 +40,6 @@ export interface Strategy {
 }
 
 export type Stage = 'target' | 'review' | 'test-plan' | 'attacks' | 'findings';
-export type Page = 'review' | 'plan';
 
 export function policyLabel(policies: PolicyView[], policyId: number): string {
   const index = policies.findIndex((policy) => policy.id === policyId);

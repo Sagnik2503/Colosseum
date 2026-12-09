@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 
 const exchange = [
   {
@@ -51,7 +52,13 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-export function Landing({ onStart }: { onStart: (endpoint: string) => void }) {
+export function Landing({
+  onStart,
+  latestTargetId,
+}: {
+  onStart: (endpoint: string) => void;
+  latestTargetId: number | null;
+}) {
   const [endpoint, setEndpoint] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -104,6 +111,11 @@ export function Landing({ onStart }: { onStart: (endpoint: string) => void }) {
               {error ?? 'The address Colosseum sends messages to. Localhost works.'}
             </p>
           </form>
+          {latestTargetId !== null && (
+            <p className="field-hint">
+              <Link to={`/target/${latestTargetId}/review`}>Continue with your latest Target</Link>
+            </p>
+          )}
         </div>
 
         <figure className="arena" aria-label="Example of an attack on a banking chatbot">

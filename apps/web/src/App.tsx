@@ -1,4 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import {
+  BrowserRouter,
+  Link,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useMatch,
+  useNavigate,
+  useOutletContext,
+  Navigate,
+} from 'react-router';
 import './App.css';
 import { api } from './api.ts';
 import { Landing } from './Landing.tsx';
@@ -6,107 +18,242 @@ import { ReviewPage } from './ReviewPage.tsx';
 import { StageRail } from './StageRail.tsx';
 import { TargetForm } from './TargetForm.tsx';
 import { TestPlan } from './TestPlan.tsx';
-import type { Page, Stage, TargetView } from './types.ts';
+import type { Stage, TargetView } from './types.ts';
 
-function App() {
-  const [target, setTarget] = useState<TargetView | null>(null);
-  const [enrichmentNote, setEnrichmentNote] = useState<string | null>(null);
-  const [restoring, setRestoring] = useState(true);
-  const [approved, setApproved] = useState(false);
-  const [page, setPage] = useState<Page>('plan');
-  const [startEndpoint, setStartEndpoint] = useState<string | null>(null);
+const stageSegments: Record<string, Stage> = {
+  review: 'review',
+  'test-plan': 'test-plan',
+  attacks: 'attacks',
+};
+
+type TargetState =
+  | { status: 'none' }
+  | { status: 'loading' }
+  | { status: 'missing' }
+  | { status: 'failed'; message: string }
+  | { status: 'ready'; target: TargetView; planApproved: boolean };
+
+function useTargetState(targetId: string | undefined, pathname: string): TargetState {
+  const [loaded, setLoaded] = useState<{ key: string; state: TargetState } | null>(null);
+  const key = `${targetId}|${pathname}`;
+
+  useEffect(() => {
+    if (targetId === undefined || targetId === 'new') {
+      return;
+    }
+    let cancelled = false;
+    Promise.all([api.listTargets(), api.getPlan(Number(targetId))]).then(([targets, plan]) => {
+      if (cancelled) {
+        return;
+      }
+      let state: TargetState;
+      if (!targets.ok) {
+        state = { status: 'failed', message: targets.message };
+      } else {
+        const target = targets.data.targets.find((entry) => String(entry.id) === targetId);
+        state = target
+          ? {
+              status: 'ready',
+              target,
+              planApproved: plan.ok && plan.data.plan.status === 'approved',
+            }
+          : { status: 'missing' };
+      }
+      setLoaded({ key, state });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [targetId, key]);
+
+  if (targetId === undefined || targetId === 'new') {
+    return { status: 'none' };
+  }
+  return loaded?.key === key ? loaded.state : { status: 'loading' };
+}
+
+function Layout() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const targetMatch = useMatch('/target/:targetId/*');
+  const targetId = targetMatch?.params.targetId;
+  const state = useTargetState(targetId, pathname);
+  const segment = targetMatch?.params['*']?.split('/')[0] ?? '';
+  const current: Stage = stageSegments[segment] ?? 'target';
+  const reachable: Stage[] =
+    state.status === 'ready'
+      ? state.planApproved
+        ? ['target', 'review', 'test-plan', 'attacks']
+        : ['target', 'review', 'test-plan']
+      : [];
+  const showRail = targetId === 'new' || state.status === 'ready';
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [pathname]);
+
+  function selectStage(next: Stage) {
+    navigate(`/target/${targetId}/${next === 'target' ? 'review' : next}`);
+  }
+
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <Link to="/" className="wordmark">
+          Colosseum
+        </Link>
+        {showRail && <StageRail current={current} reachable={reachable} onSelect={selectStage} />}
+      </header>
+      <main className="content">
+        <div className="page" key={pathname}>
+          {state.status === 'loading' && <p className="muted">Loading...</p>}
+          {state.status === 'missing' && (
+            <NotFound message="That Target does not exist. It may have been removed, or the address is wrong." />
+          )}
+          {state.status === 'failed' && (
+            <NotFound heading="Could not load this Target" message={state.message} />
+          )}
+          {(state.status === 'none' || state.status === 'ready') && (
+            <Outlet context={state.status === 'ready' ? state : null} />
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function NotFound({ message, heading = 'Nothing here' }: { message: string; heading?: string }) {
+  return (
+    <section className="pane" role="alert">
+      <h1>{heading}</h1>
+      <p className="lede">{message}</p>
+      <Link to="/" className="btn btn-primary">
+        Back to the start
+      </Link>
+    </section>
+  );
+}
+
+type ReadyTarget = Extract<TargetState, { status: 'ready' }>;
+
+function ReviewScreen({ target }: { target: TargetView }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [note] = useState(
+    () => (location.state as { enrichmentNote?: string } | null)?.enrichmentNote ?? null,
+  );
+
+  useEffect(() => {
+    navigate(location.pathname, { replace: true, state: null });
+  }, [navigate, location.pathname]);
+
+  return (
+    <ReviewPage
+      target={target}
+      enrichmentNote={note}
+      onReset={() => navigate('/target/new')}
+      onContinue={() => navigate(`/target/${target.id}/test-plan`)}
+    />
+  );
+}
+
+function TargetScreen({ screen }: { screen: 'review' | 'plan' | 'attacks' }) {
+  const ready = useOutletContext<ReadyTarget | null>();
+
+  if (!ready) {
+    return null;
+  }
+  const { target } = ready;
+
+  if (screen === 'review') {
+    return <ReviewScreen target={target} />;
+  }
+  if (screen === 'plan') {
+    return <TestPlan key={target.id} target={target} />;
+  }
+  if (!ready.planApproved) {
+    return <Navigate to={`/target/${target.id}/test-plan`} replace />;
+  }
+  return (
+    <section className="pane">
+      <h1>Attacks</h1>
+      <p className="lede">Attacks for this Target will appear here.</p>
+    </section>
+  );
+}
+
+function AttackMatchScreen() {
+  const ready = useOutletContext<ReadyTarget | null>();
+  if (!ready) {
+    return null;
+  }
+  if (!ready.planApproved) {
+    return <Navigate to={`/target/${ready.target.id}/test-plan`} replace />;
+  }
+  return (
+    <section className="pane">
+      <h1>Match</h1>
+      <p className="lede">This Match will be shown here.</p>
+    </section>
+  );
+}
+
+function LandingScreen() {
+  const navigate = useNavigate();
+  const [latest, setLatest] = useState<TargetView | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     api.listTargets().then((result) => {
-      if (cancelled) {
-        return;
+      if (!cancelled && result.ok && result.data.targets.length > 0) {
+        setLatest(result.data.targets[result.data.targets.length - 1]);
       }
-      if (result.ok && result.data.targets.length > 0) {
-        setTarget(result.data.targets[result.data.targets.length - 1]);
-      }
-      setRestoring(false);
     });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const reset = useCallback(() => {
-    setTarget(null);
-    setEnrichmentNote(null);
-    setApproved(false);
-    setStartEndpoint(null);
-  }, []);
-
-  const stage: Stage = !target
-    ? 'target'
-    : page === 'review'
-      ? 'review'
-      : approved
-        ? 'attacks'
-        : 'test-plan';
-
-  const view = !target ? (startEndpoint === null ? 'landing' : 'form') : page;
-
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [view]);
-
-  const reachable: Stage[] = target ? ['target', 'review', 'test-plan'] : [];
-
-  function selectStage(next: Stage) {
-    if (next === 'target' || next === 'review') {
-      setPage('review');
-    } else if (next === 'test-plan') {
-      setPage('plan');
-    }
-  }
-
   return (
-    <div className="shell">
-      <header className="topbar">
-        <span className="wordmark">Colosseum</span>
-        {(target || startEndpoint !== null) && (
-          <StageRail current={stage} reachable={reachable} onSelect={selectStage} />
-        )}
-      </header>
+    <Landing
+      latestTargetId={latest?.id ?? null}
+      onStart={(endpoint) => navigate('/target/new', { state: { endpoint } })}
+    />
+  );
+}
 
-      <main className="content">
-        <div className="page" key={view}>
-          {restoring && <p className="muted">Loading...</p>}
+function TargetFormScreen() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const endpoint = (location.state as { endpoint?: string } | null)?.endpoint ?? '';
+  return (
+    <TargetForm
+      initialEndpoint={endpoint}
+      onSaved={(saved) =>
+        navigate(`/target/${saved.target.id}/review`, {
+          replace: true,
+          state: { enrichmentNote: saved.enrichmentError },
+        })
+      }
+    />
+  );
+}
 
-          {!restoring && !target && startEndpoint === null && (
-            <Landing onStart={setStartEndpoint} />
-          )}
-
-          {!restoring && !target && startEndpoint !== null && (
-            <TargetForm
-              initialEndpoint={startEndpoint}
-              onSaved={(saved) => {
-                setTarget(saved.target);
-                setEnrichmentNote(saved.enrichmentError ?? null);
-                setApproved(false);
-                setPage('review');
-              }}
-            />
-          )}
-
-          {target && page === 'review' && (
-            <ReviewPage
-              target={target}
-              enrichmentNote={enrichmentNote}
-              onReset={reset}
-              onContinue={() => setPage('plan')}
-            />
-          )}
-
-          {target && page === 'plan' && (
-            <TestPlan key={target.id} target={target} onApproved={setApproved} />
-          )}
-        </div>
-      </main>
-    </div>
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<LandingScreen />} />
+          <Route path="target/new" element={<TargetFormScreen />} />
+          <Route path="target/:targetId/review" element={<TargetScreen screen="review" />} />
+          <Route path="target/:targetId/test-plan" element={<TargetScreen screen="plan" />} />
+          <Route path="target/:targetId/attacks" element={<TargetScreen screen="attacks" />} />
+          <Route path="target/:targetId/attacks/:matchId" element={<AttackMatchScreen />} />
+          <Route path="*" element={<NotFound message="There is no page at this address." />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   );
 }
 
