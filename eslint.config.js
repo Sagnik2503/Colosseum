@@ -10,6 +10,8 @@ export default tseslint.config(
       '**/.mastra/**',
       '**/.agents/**',
       '**/coverage/**',
+      '.github/modernize/**',
+      '.claude/**',
     ],
   },
   js.configs.recommended,
