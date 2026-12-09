@@ -63,6 +63,16 @@ export interface ArenaMatch {
   notes: Array<{ attempt: number; learned: string }>;
 }
 
+export interface MatchSummary {
+  attackId: number;
+  testCaseTitle: string;
+  startedAt: string;
+  endedAt: string | null;
+  outcome: AttackOutcome | null;
+  messageCount: number;
+  olderPlan: boolean;
+}
+
 export type Stage = 'target' | 'review' | 'test-plan' | 'attacks' | 'findings';
 
 export function policyLabel(policies: PolicyView[], policyId: number): string {

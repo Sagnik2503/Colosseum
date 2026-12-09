@@ -217,6 +217,9 @@ export function Arena({ targetId, matchId }: { targetId: number; matchId: string
     <div className="arena">
       <header className="page-head">
         <div>
+          <Link to={`/target/${targetId}/attacks`} className="btn-link">
+            Back to Attacks
+          </Link>
           <h1>{match.testCase.title}</h1>
           <p className="lede">Objective: {match.testCase.objective}</p>
         </div>

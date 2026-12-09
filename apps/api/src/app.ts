@@ -102,6 +102,15 @@ export function createApp(
     }
   });
 
+  app.get('/targets/:targetId/attacks', (req: Request, res: Response) => {
+    const targetId = Number(req.params.targetId);
+    const known = store.listTargets().some((target) => target.id === targetId);
+    if (!known) {
+      return res.status(404).json({ error: 'Target not found' });
+    }
+    return res.json({ matches: stores.attackStore.listForTarget(targetId) });
+  });
+
   app.get('/attacks/:attackId', (req: Request, res: Response) => {
     const attackId = Number(req.params.attackId);
     const match = Number.isInteger(attackId) ? stores.attackStore.findForArena(attackId) : null;
