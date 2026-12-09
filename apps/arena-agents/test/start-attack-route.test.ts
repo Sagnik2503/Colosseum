@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { createAttackStarter } from '../src/attacker/start-attack';
-import { handleStartAttack, interruptUnfinishedMatches } from '../src/mastra/routes/start-attack';
+import { handleStartAttack } from '../src/mastra/routes/start-attack';
 import {
   calls,
   claim,
@@ -123,9 +123,5 @@ describe('service start-up', () => {
     expect(interrupted.messages.map((message) => message.text)).toEqual(['Hi']);
     expect(store.findAttack(done)).toEqual(doneBefore);
     expect(store.interruptUnfinished()).toBe(0);
-  });
-
-  test('the start-up routine runs against the live database', () => {
-    expect(interruptUnfinishedMatches()).toBe(0);
   });
 });

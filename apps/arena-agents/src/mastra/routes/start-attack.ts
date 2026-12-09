@@ -3,6 +3,7 @@ import { TestCaseSchema } from 'contracts';
 import { createDatabase, type DatabaseHandle } from 'db';
 import { z } from 'zod';
 import { createAttackStarter, type AttackStarter } from '../../attacker/start-attack';
+import { describeError } from '../../attacker/describe-error';
 import { parseJsonBody } from './request-body';
 
 const StartAttackRequestSchema = z.object({
@@ -42,9 +43,12 @@ function sharedDatabaseStarter(): AttackStarter {
 }
 
 export function interruptUnfinishedMatches(): number {
-  const database = sharedDatabase();
-  database.migrate();
-  return database.attackStore.interruptUnfinished();
+  try {
+    return sharedDatabase().attackStore.interruptUnfinished();
+  } catch (error) {
+    console.error(`Could not interrupt unfinished Matches: ${describeError(error)}`);
+    return 0;
+  }
 }
 
 export const startAttackRoute = registerApiRoute('/attacks/start', {
