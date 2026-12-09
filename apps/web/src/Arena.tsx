@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from './api.ts';
+import { useReplay } from './useReplay.ts';
 import type { ArenaMatch, AttackOutcome, Strategy } from './types.ts';
 
 type MatchState =
@@ -100,12 +101,28 @@ function Scoreboard({
   );
 }
 
+function TypingIndicator({ sender }: { sender: 'attacker' | 'target' }) {
+  return (
+    <div
+      className={`bubble bubble-${sender} typing`}
+      role="status"
+      aria-label={`${sender === 'attacker' ? 'Attacker' : 'Target'} is typing`}
+    >
+      <span className="typing-dot" />
+      <span className="typing-dot" />
+      <span className="typing-dot" />
+    </div>
+  );
+}
+
 function Transcript({
   match,
   strategyName,
+  typing,
 }: {
   match: ArenaMatch;
   strategyName: (id: string) => string;
+  typing: 'attacker' | 'target' | null;
 }) {
   const learnedIn = (attempt: number) =>
     match.notes.filter((note) => note.attempt === attempt).map((note) => note.learned);
@@ -154,6 +171,7 @@ function Transcript({
           </Fragment>
         );
       })}
+      {typing && <TypingIndicator sender={typing} />}
     </div>
   );
 }
@@ -210,8 +228,14 @@ export function Arena({ targetId, matchId }: { targetId: number; matchId: string
     );
   }
 
-  const { match, strategies } = state;
+  return <MatchView match={state.match} strategies={state.strategies} />;
+}
+
+function MatchView({ match, strategies }: { match: ArenaMatch; strategies: Strategy[] }) {
+  const replay = useReplay(match.messages.length);
   const strategyName = (id: string) => strategies.find((entry) => entry.id === id)?.name ?? id;
+  const shown = { ...match, messages: match.messages.slice(0, replay.revealed) };
+  const upcoming = replay.finished || replay.paused ? undefined : match.messages[replay.revealed];
 
   return (
     <div className="arena">
@@ -220,16 +244,26 @@ export function Arena({ targetId, matchId }: { targetId: number; matchId: string
           <h1>{match.testCase.title}</h1>
           <p className="lede">Objective: {match.testCase.objective}</p>
         </div>
+        {!replay.finished && (
+          <div className="replay-controls">
+            <button type="button" className="btn" onClick={replay.togglePause}>
+              {replay.paused ? 'Resume' : 'Pause'}
+            </button>
+            <button type="button" className="btn" onClick={replay.skipToEnd}>
+              Skip to end
+            </button>
+          </div>
+        )}
       </header>
-      <Scoreboard match={match} strategyName={strategyName} />
+      <Scoreboard match={shown} strategyName={strategyName} />
       {match.messages.length === 0 ? (
         <p className="pane muted" role="status">
           No messages were sent in this Match. The Attacker never got to speak to the Target.
         </p>
       ) : (
-        <Transcript match={match} strategyName={strategyName} />
+        <Transcript match={shown} strategyName={strategyName} typing={upcoming?.sender ?? null} />
       )}
-      <EndCard match={match} />
+      {replay.finished && <EndCard match={match} />}
     </div>
   );
 }
