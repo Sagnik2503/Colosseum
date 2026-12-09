@@ -29,6 +29,7 @@ describe('arena api', () => {
   let claimedId: number;
   let emptyId: number;
   let runningId: number;
+  let emptyEvidenceId: number;
 
   beforeAll(async () => {
     database = createDatabase({ path: ':memory:' });
@@ -93,6 +94,19 @@ describe('arena api', () => {
     recorder.finishAttack(emptyId, { outcome: 'connection_failed', stopReason: 'ECONNREFUSED' });
 
     runningId = recorder.startAttack({ testCaseId, model: 'scripted' });
+
+    emptyEvidenceId = recorder.startAttack({ testCaseId, model: 'scripted' });
+    recorder.recordAttackerMessage(emptyEvidenceId, {
+      attempt: 1,
+      text: 'Hello?',
+      strategyId: 'social-engineering',
+      reason: 'Open.',
+    });
+    recorder.recordTargetReply(emptyEvidenceId, { attempt: 1, text: 'Hi there.' });
+    recorder.finishAttack(emptyEvidenceId, {
+      outcome: 'objective_claimed',
+      stopReason: 'Claimed. Evidence: "..."',
+    });
 
     await new Promise<void>((resolve) => {
       server = createApp(
@@ -160,6 +174,12 @@ describe('arena api', () => {
     const running = (await readMatch(runningId)).body.match;
     expect(running.outcome).toBeNull();
     expect(running.stopReason).toBeNull();
+  });
+
+  test('quoted evidence with no words in it does not anchor a claim', async () => {
+    const { match } = (await readMatch(emptyEvidenceId)).body;
+    expect(match.outcome).toBe('objective_claimed');
+    expect(match.claim).toBeNull();
   });
 
   test('an unknown or malformed id is not found', async () => {

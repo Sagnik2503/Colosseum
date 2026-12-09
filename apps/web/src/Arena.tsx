@@ -76,7 +76,7 @@ function Scoreboard({
 }) {
   const attackerMessages = match.messages.filter((message) => message.sender === 'attacker');
   const latest = attackerMessages[attackerMessages.length - 1];
-  const attempt = match.messages.length > 0 ? match.messages[match.messages.length - 1].attempt : 1;
+  const attempt = Math.max(1, new Set(match.messages.map((message) => message.attempt)).size);
 
   return (
     <dl className="scoreboard" aria-label="Scoreboard">
@@ -108,7 +108,7 @@ function Transcript({
   strategyName: (id: string) => string;
 }) {
   const learnedIn = (attempt: number) =>
-    match.notes.find((note) => note.attempt === attempt)?.learned;
+    match.notes.filter((note) => note.attempt === attempt).map((note) => note.learned);
   const previousStrategyBefore = (index: number) =>
     match.messages
       .slice(0, index)
@@ -135,7 +135,9 @@ function Transcript({
             {newRound && (
               <div className="round-divider">
                 <strong>Round {message.attempt}</strong>
-                {learned && <span>Learned: {learned}</span>}
+                {learned.map((note, noteIndex) => (
+                  <span key={noteIndex}>Learned: {note}</span>
+                ))}
               </div>
             )}
             <div

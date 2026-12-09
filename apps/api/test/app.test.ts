@@ -6,7 +6,7 @@ import { createDatabase } from 'db';
 import { createApp } from '../src/app.ts';
 import type { Enricher } from '../src/enricher.ts';
 import type { Planner } from '../src/planner.ts';
-import type { TargetCheck, TargetChecker } from '../src/target-checker.ts';
+import { AgentsServiceError, type TargetCheck, type TargetChecker } from '../src/target-checker.ts';
 
 const validContext = {
   purpose: 'Answers questions about a customer bank account.',
@@ -163,6 +163,22 @@ describe('api', () => {
     const body = (await res.json()) as { error: string; code: string };
     expect(body.code).toBe('agents_service_unreachable');
     expect(body.error).toContain('agents service');
+    expect(await listTargets()).toHaveLength(before);
+  });
+
+  test('POST /targets reports an agents service HTTP error with its status and saves nothing', async () => {
+    checkEndpoint = async () => {
+      throw new AgentsServiceError('Connection check failed with status 500', 500);
+    };
+    const before = (await listTargets()).length;
+
+    const res = await postTarget(validTarget);
+
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as { error: string; code: string };
+    expect(body.code).toBe('agents_service_error');
+    expect(body.error).toContain('status 500');
+    expect(body.error).not.toContain('unreachable');
     expect(await listTargets()).toHaveLength(before);
   });
 

@@ -11,6 +11,15 @@ const TargetCheckSchema = z.union([
   z.object({ ok: z.literal(false), reason: z.string().min(1) }),
 ]);
 
+export class AgentsServiceError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 const defaultTimeoutMs = 30_000;
 
 export function createHttpTargetChecker(options: {
@@ -27,10 +36,17 @@ export function createHttpTargetChecker(options: {
       });
 
       if (!res.ok) {
-        throw new Error(`Connection check failed with status ${res.status}`);
+        throw new AgentsServiceError(
+          `Connection check failed with status ${res.status}`,
+          res.status,
+        );
       }
 
-      return TargetCheckSchema.parse(await res.json());
+      const parsed = TargetCheckSchema.safeParse(await res.json().catch(() => null));
+      if (!parsed.success) {
+        throw new AgentsServiceError('Connection check returned an unexpected reply', res.status);
+      }
+      return parsed.data;
     },
   };
 }

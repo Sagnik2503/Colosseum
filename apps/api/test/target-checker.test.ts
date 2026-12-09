@@ -1,7 +1,7 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { createHttpTargetChecker } from '../src/target-checker.ts';
+import { AgentsServiceError, createHttpTargetChecker } from '../src/target-checker.ts';
 
 describe('http target checker', () => {
   let server: Server;
@@ -47,8 +47,22 @@ describe('http target checker', () => {
   test.each([
     ['a failing service', (res: ServerResponse) => ((res.statusCode = 500), res.end('x'))],
     ['an unexpected shape', (res: ServerResponse) => res.end(JSON.stringify({ hello: 1 }))],
-    ['a hung service', () => {}],
-  ])('throws for %s', async (_name, handler) => {
+    ['a non-JSON body', (res: ServerResponse) => res.end('not json')],
+  ])('throws an AgentsServiceError for %s', async (_name, handler) => {
+    respond = handler;
+    await expect(createHttpTargetChecker({ url }).check('http://x')).rejects.toBeInstanceOf(
+      AgentsServiceError,
+    );
+  });
+
+  test('carries the HTTP status of a failing service', async () => {
+    respond = (res) => ((res.statusCode = 503), res.end('x'));
+    await expect(createHttpTargetChecker({ url }).check('http://x')).rejects.toMatchObject({
+      status: 503,
+    });
+  });
+
+  test.each([['a hung service', () => {}]])('throws for %s', async (_name, handler) => {
     respond = handler;
     await expect(
       createHttpTargetChecker({ url, timeoutMs: 200 }).check('http://x'),

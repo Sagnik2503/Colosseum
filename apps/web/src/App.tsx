@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   BrowserRouter,
   Link,
@@ -35,43 +35,66 @@ type TargetState =
   | { status: 'failed'; message: string }
   | { status: 'ready'; target: TargetView; planApproved: boolean };
 
-function useTargetState(targetId: string | undefined, pathname: string): TargetState {
+function useTargetState(targetId: string | undefined): {
+  state: TargetState;
+  setPlanApproved: (approved: boolean) => void;
+} {
   const [loaded, setLoaded] = useState<{ key: string; state: TargetState } | null>(null);
-  const key = `${targetId}|${pathname}`;
+  const key = targetId ?? '';
 
   useEffect(() => {
     if (targetId === undefined || targetId === 'new') {
       return;
     }
     let cancelled = false;
-    Promise.all([api.listTargets(), api.getPlan(Number(targetId))]).then(([targets, plan]) => {
-      if (cancelled) {
-        return;
-      }
-      let state: TargetState;
-      if (!targets.ok) {
-        state = { status: 'failed', message: targets.message };
-      } else {
-        const target = targets.data.targets.find((entry) => String(entry.id) === targetId);
-        state = target
-          ? {
-              status: 'ready',
-              target,
-              planApproved: plan.ok && plan.data.plan.status === 'approved',
-            }
-          : { status: 'missing' };
-      }
-      setLoaded({ key, state });
-    });
+    Promise.all([api.listTargets(), api.getPlan(Number(targetId))])
+      .then(([targets, plan]) => {
+        if (cancelled) {
+          return;
+        }
+        let state: TargetState;
+        if (!targets.ok) {
+          state = { status: 'failed', message: targets.message };
+        } else {
+          const target = targets.data.targets.find((entry) => String(entry.id) === targetId);
+          state = target
+            ? {
+                status: 'ready',
+                target,
+                planApproved: plan.ok && plan.data.plan.status === 'approved',
+              }
+            : { status: 'missing' };
+        }
+        setLoaded({ key, state });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoaded({
+            key,
+            state: {
+              status: 'failed',
+              message: 'This Target could not be loaded. Check your connection, then try again.',
+            },
+          });
+        }
+      });
     return () => {
       cancelled = true;
     };
   }, [targetId, key]);
 
+  const setPlanApproved = useCallback((approved: boolean) => {
+    setLoaded((current) =>
+      current?.state.status === 'ready' && current.state.planApproved !== approved
+        ? { key: current.key, state: { ...current.state, planApproved: approved } }
+        : current,
+    );
+  }, []);
+
   if (targetId === undefined || targetId === 'new') {
-    return { status: 'none' };
+    return { state: { status: 'none' }, setPlanApproved };
   }
-  return loaded?.key === key ? loaded.state : { status: 'loading' };
+  return { state: loaded?.key === key ? loaded.state : { status: 'loading' }, setPlanApproved };
 }
 
 function Layout() {
@@ -79,7 +102,7 @@ function Layout() {
   const navigate = useNavigate();
   const targetMatch = useMatch('/target/:targetId/*');
   const targetId = targetMatch?.params.targetId;
-  const state = useTargetState(targetId, pathname);
+  const { state, setPlanApproved } = useTargetState(targetId);
   const segment = targetMatch?.params['*']?.split('/')[0] ?? '';
   const current: Stage = stageSegments[segment] ?? 'target';
   const reachable: Stage[] =
@@ -116,7 +139,7 @@ function Layout() {
             <NotFound heading="Could not load this Target" message={state.message} />
           )}
           {(state.status === 'none' || state.status === 'ready') && (
-            <Outlet context={state.status === 'ready' ? state : null} />
+            <Outlet context={state.status === 'ready' ? { ...state, setPlanApproved } : null} />
           )}
         </div>
       </main>
@@ -136,7 +159,9 @@ function NotFound({ message, heading = 'Nothing here' }: { message: string; head
   );
 }
 
-type ReadyTarget = Extract<TargetState, { status: 'ready' }>;
+type ReadyTarget = Extract<TargetState, { status: 'ready' }> & {
+  setPlanApproved: (approved: boolean) => void;
+};
 
 function ReviewScreen({ target }: { target: TargetView }) {
   const location = useLocation();
@@ -171,7 +196,7 @@ function TargetScreen({ screen }: { screen: 'review' | 'plan' | 'attacks' }) {
     return <ReviewScreen target={target} />;
   }
   if (screen === 'plan') {
-    return <TestPlan key={target.id} target={target} />;
+    return <TestPlan key={target.id} target={target} onApprovalChange={ready.setPlanApproved} />;
   }
   if (!ready.planApproved) {
     return <Navigate to={`/target/${target.id}/test-plan`} replace />;

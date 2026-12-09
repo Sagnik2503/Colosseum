@@ -100,7 +100,13 @@ function CoverageFilter({
   );
 }
 
-export function TestPlan({ target }: { target: TargetView }) {
+export function TestPlan({
+  target,
+  onApprovalChange,
+}: {
+  target: TargetView;
+  onApprovalChange: (approved: boolean) => void;
+}) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [plan, setPlan] = useState<PlanView | null>(null);
   const [strategies, setStrategies] = useState<Strategy[]>([]);
@@ -192,6 +198,12 @@ export function TestPlan({ target }: { target: TargetView }) {
   }
 
   const approved = plan?.status === 'approved';
+
+  useEffect(() => {
+    if (plan) {
+      onApprovalChange(plan.status === 'approved');
+    }
+  }, [plan, onApprovalChange]);
   const canGenerate = target.enrichment !== null;
   const visibleCases =
     plan?.testCases.filter((testCase) => filter === 'all' || testCase.policyIds.includes(filter)) ??

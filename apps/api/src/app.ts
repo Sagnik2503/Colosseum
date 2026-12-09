@@ -9,7 +9,7 @@ import { TargetSchema } from 'contracts';
 import type { AttackStore, PlanStore, TargetStore } from 'db';
 import type { Enricher } from './enricher.ts';
 import type { Planner } from './planner.ts';
-import type { TargetChecker } from './target-checker.ts';
+import { AgentsServiceError, type TargetChecker } from './target-checker.ts';
 import { createTestPlanRouter } from './test-plans.ts';
 
 export function createApp(
@@ -67,7 +67,13 @@ export function createApp(
     let check;
     try {
       check = await targetChecker.check(result.data.endpoint);
-    } catch {
+    } catch (error) {
+      if (error instanceof AgentsServiceError) {
+        return res.status(502).json({
+          error: `The connection check could not run because the agents service replied with an error (${error.message}, status ${error.status}). Nothing was saved.`,
+          code: 'agents_service_error',
+        });
+      }
       return res.status(502).json({
         error:
           'The connection check could not run because the agents service is unreachable. Check that it is running, then try again. Nothing was saved.',

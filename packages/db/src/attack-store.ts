@@ -92,6 +92,9 @@ function findClaim(stopReason: string | null, messages: ArenaMessage[]): ArenaMa
     return null;
   }
   const needle = withoutFormatting(quote);
+  if (needle === '') {
+    return null;
+  }
   const messageIndex = messages.findIndex(
     ({ sender, text }) => sender === 'target' && withoutFormatting(text).includes(needle),
   );
