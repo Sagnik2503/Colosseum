@@ -34,6 +34,11 @@ const outcomes: Record<RunOutcome, { label: string; meaning: string; failed: boo
     meaning: 'incomplete, and says nothing about the Target.',
     failed: true,
   },
+  interrupted: {
+    label: 'Interrupted',
+    meaning: 'the service restarted mid-Match, and this says nothing about the Target.',
+    failed: true,
+  },
   run_failed: {
     label: 'Run failed',
     meaning: 'the run crashed, and says nothing about the Target.',

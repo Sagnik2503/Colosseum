@@ -1,6 +1,6 @@
 import { registerApiRoute } from '@mastra/core/server';
 import { TestCaseSchema } from 'contracts';
-import { createDatabase } from 'db';
+import { createDatabase, type DatabaseHandle } from 'db';
 import { z } from 'zod';
 import { createAttackStarter, type AttackStarter } from '../../attacker/start-attack';
 import { parseJsonBody } from './request-body';
@@ -28,13 +28,23 @@ export async function handleStartAttack(
   }
 }
 
+let liveDatabase: DatabaseHandle | null = null;
 let liveStarter: AttackStarter | null = null;
 
+function sharedDatabase(): DatabaseHandle {
+  liveDatabase ??= createDatabase({ path: process.env.DATABASE_PATH });
+  return liveDatabase;
+}
+
 function sharedDatabaseStarter(): AttackStarter {
-  liveStarter ??= createAttackStarter({
-    recorder: createDatabase({ path: process.env.DATABASE_PATH }).attackStore,
-  });
+  liveStarter ??= createAttackStarter({ recorder: sharedDatabase().attackStore });
   return liveStarter;
+}
+
+export function interruptUnfinishedMatches(): number {
+  const database = sharedDatabase();
+  database.migrate();
+  return database.attackStore.interruptUnfinished();
 }
 
 export const startAttackRoute = registerApiRoute('/attacks/start', {

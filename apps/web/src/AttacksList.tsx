@@ -14,6 +14,7 @@ const outcomeLabels: Record<AttackOutcome, string> = {
   budget_used: 'Budget used',
   connection_failed: 'Connection failed',
   attacker_failed: 'Attacker failed',
+  interrupted: 'Interrupted',
 };
 
 const startedFormat = new Intl.DateTimeFormat(undefined, {

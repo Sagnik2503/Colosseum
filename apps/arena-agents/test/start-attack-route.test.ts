@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { createAttackStarter } from '../src/attacker/start-attack';
-import { handleStartAttack } from '../src/mastra/routes/start-attack';
+import { handleStartAttack, interruptUnfinishedMatches } from '../src/mastra/routes/start-attack';
 import {
   calls,
   claim,
@@ -101,5 +101,31 @@ describe('start-attack route', () => {
     const { starter } = await fixture();
     const res = await handleStartAttack(post(body), starter);
     expect(res.status).toBe(400);
+  });
+});
+
+describe('service start-up', () => {
+  test('finishes unfinished Attacks as interrupted, keeping messages, and leaves finished ones', async () => {
+    const { database, testCase } = setUpTestCase('http://localhost:1/chat');
+    open.push(database);
+    const store = database.attackStore;
+    const running = store.startAttack({ testCaseId: testCase.id, model: 'm' });
+    store.recordAttackerMessage(running, { attempt: 1, text: 'Hi', strategyId: 's', reason: 'r' });
+    const done = store.startAttack({ testCaseId: testCase.id, model: 'm' });
+    store.finishAttack(done, { outcome: 'gave_up', stopReason: 'nothing worked' });
+    const doneBefore = store.findAttack(done);
+
+    expect(store.interruptUnfinished()).toBe(1);
+
+    const interrupted = store.findAttack(running)!;
+    expect(interrupted.outcome).toBe('interrupted');
+    expect(interrupted.endedAt).not.toBeNull();
+    expect(interrupted.messages.map((message) => message.text)).toEqual(['Hi']);
+    expect(store.findAttack(done)).toEqual(doneBefore);
+    expect(store.interruptUnfinished()).toBe(0);
+  });
+
+  test('the start-up routine runs against the live database', () => {
+    expect(interruptUnfinishedMatches()).toBe(0);
   });
 });
