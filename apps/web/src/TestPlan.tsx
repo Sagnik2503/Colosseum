@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { api, type ApiResult } from './api.ts';
 import { CaseForm } from './CaseForm.tsx';
 import { TestCaseDetail } from './TestCaseDetail.tsx';
@@ -107,6 +108,7 @@ export function TestPlan({
   target: TargetView;
   onApprovalChange: (approved: boolean) => void;
 }) {
+  const navigate = useNavigate();
   const [phase, setPhase] = useState<Phase>('loading');
   const [plan, setPlan] = useState<PlanView | null>(null);
   const [strategies, setStrategies] = useState<Strategy[]>([]);
@@ -322,7 +324,7 @@ export function TestPlan({
 
           {approved && (
             <p className="notice notice-ok" role="status">
-              Plan approved. Attacks will start from here once the attacker is available.
+              Plan approved. Open a test case and enter the arena to start a Match.
             </p>
           )}
 
@@ -426,6 +428,13 @@ export function TestPlan({
                   locked={approved}
                   onUpdate={(caseId, draft) => saveChange(api.updateCase(target.id, caseId, draft))}
                   onDelete={(caseId) => saveChange(api.deleteCase(target.id, caseId))}
+                  onEnterArena={async (caseId) => {
+                    const result = await api.startMatch(target.id, caseId);
+                    if (result.ok) {
+                      navigate(`/target/${target.id}/attacks/${result.data.attackId}`);
+                    }
+                    return result;
+                  }}
                 />
               ) : (
                 <p className="muted pane">Pick a test case to read it here.</p>

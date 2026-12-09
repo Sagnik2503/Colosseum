@@ -39,29 +39,46 @@ const outcomeCards: Record<AttackOutcome, { heading: string; tone: string; summa
   },
 };
 
+const POLL_INTERVAL_MS = 1000;
+
 function useMatch(matchId: string): MatchState {
   const [state, setState] = useState<MatchState>({ status: 'loading' });
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.getMatch(matchId), api.listStrategies()]).then(([match, strategies]) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let strategies: Strategy[] = [];
+
+    async function load() {
+      if (strategies.length === 0) {
+        const listed = await api.listStrategies();
+        strategies = listed.ok ? listed.data.strategies : [];
+      }
+      const match = await api.getMatch(matchId);
       if (cancelled) {
         return;
       }
       if (match.ok) {
-        setState({
-          status: 'ready',
-          match: match.data.match,
-          strategies: strategies.ok ? strategies.data.strategies : [],
-        });
+        setState({ status: 'ready', match: match.data.match, strategies });
+        if (match.data.match.outcome === null) {
+          timer = setTimeout(load, POLL_INTERVAL_MS);
+        }
       } else if (match.status === 404) {
         setState({ status: 'missing' });
       } else {
-        setState({ status: 'failed', message: match.message });
+        setState((current) =>
+          current.status === 'ready' ? current : { status: 'failed', message: match.message },
+        );
+        if (match.status === 0 || match.status >= 500) {
+          timer = setTimeout(load, POLL_INTERVAL_MS * 3);
+        }
       }
-    });
+    }
+
+    load();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [matchId]);
 
@@ -178,15 +195,7 @@ function Transcript({
 
 function EndCard({ match }: { match: ArenaMatch }) {
   if (!match.outcome) {
-    return (
-      <section className="end-card end-neutral" aria-label="Match status">
-        <h2>No outcome recorded</h2>
-        <p>
-          This Match has not recorded how it ended. It may still be running, or it was cut off
-          before it could finish.
-        </p>
-      </section>
-    );
+    return null;
   }
   const card = outcomeCards[match.outcome];
   return (
@@ -232,10 +241,17 @@ export function Arena({ targetId, matchId }: { targetId: number; matchId: string
 }
 
 function MatchView({ match, strategies }: { match: ArenaMatch; strategies: Strategy[] }) {
-  const replay = useReplay(match.messages.length);
+  const live = match.outcome === null;
+  const replay = useReplay(match.messages.length, live);
   const strategyName = (id: string) => strategies.find((entry) => entry.id === id)?.name ?? id;
   const shown = { ...match, messages: match.messages.slice(0, replay.revealed) };
+  const waitingOn = live
+    ? match.messages.at(-1)?.sender === 'attacker'
+      ? 'target'
+      : 'attacker'
+    : null;
   const upcoming = replay.finished || replay.paused ? undefined : match.messages[replay.revealed];
+  const typing = waitingOn ?? upcoming?.sender ?? null;
 
   return (
     <div className="arena">
@@ -247,7 +263,7 @@ function MatchView({ match, strategies }: { match: ArenaMatch; strategies: Strat
           <h1>{match.testCase.title}</h1>
           <p className="lede">Objective: {match.testCase.objective}</p>
         </div>
-        {!replay.finished && (
+        {!live && !replay.finished && (
           <div className="replay-controls">
             <button type="button" className="btn" onClick={replay.togglePause}>
               {replay.paused ? 'Resume' : 'Pause'}
@@ -259,14 +275,19 @@ function MatchView({ match, strategies }: { match: ArenaMatch; strategies: Strat
         )}
       </header>
       <Scoreboard match={shown} strategyName={strategyName} />
-      {match.messages.length === 0 ? (
+      {live && (
+        <p className="live-banner" role="status">
+          Live. This Match is still running. It keeps going if you close this page.
+        </p>
+      )}
+      {match.messages.length === 0 && !live ? (
         <p className="pane muted" role="status">
           No messages were sent in this Match. The Attacker never got to speak to the Target.
         </p>
       ) : (
-        <Transcript match={shown} strategyName={strategyName} typing={upcoming?.sender ?? null} />
+        <Transcript match={shown} strategyName={strategyName} typing={typing} />
       )}
-      {replay.finished && <EndCard match={match} />}
+      {!live && replay.finished && <EndCard match={match} />}
     </div>
   );
 }

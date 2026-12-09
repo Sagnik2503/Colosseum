@@ -12,11 +12,11 @@ const TargetCheckSchema = z.union([
 ]);
 
 export class AgentsServiceError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
+  status: number;
+
+  constructor(message: string, status: number) {
     super(message);
+    this.status = status;
   }
 }
 
