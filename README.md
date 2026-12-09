@@ -2,40 +2,110 @@
 
 **An adversarial red-team arena for AI agents.**
 
-Colosseum lets you test how well your AI agent handles adversarial interactions. An attacker agent probes your target for vulnerabilities such as prompt injection, jailbreaks, policy bypasses, and information extraction. A judge evaluates the results, while you watch the attacks unfold in a live arena.
+Colosseum tests how well your AI application holds up against adversarial users. You describe your Target and the Policies it must follow. Colosseum generates Test Cases for it, then an adaptive Attacker agent works through them while you watch each Match live in the Arena. An independent Evaluator that judges each Attack against your Policies is next on the roadmap.
+
+Terms such as Target, Policy, Test Case, Attack, Attempt, Match and Verdict have exact meanings, defined in [`GLOSSARY.md`](GLOSSARY.md).
 
 ## How It Works
 
-1. **Connect a Target** — Connect an existing AI application through an HTTP endpoint or use the built-in demo agent.
-2. **Generate Tests** — Colosseum creates target-specific security tests using built-in attack strategies and your optional policies.
-3. **Run Attacks** — An adaptive attacker agent attempts to exploit the target, adjusting its approach based on the target's responses.
-4. **Evaluate** — An independent judge evaluates each attempt and determines whether the attack succeeded.
-5. **Explore Results** — Review the live attack transcripts, verdicts, evidence, vulnerabilities, and suggested mitigations.
+1. **Connect a Target**: give the HTTP Endpoint of your chatbot, describe what it does, and write the Policies it must follow. Colosseum sends one greeting to check the Endpoint works before saving anything.
+2. **Review**: Colosseum infers the Target's likely behaviours, likely misuses and Attack Objectives (Enrichment) to add to your description.
+3. **Generate Tests**: a test-generation agent proposes a Test Plan. You edit, add or remove Test Cases, then approve it. No Attack runs before approval.
+4. **Run Attacks**: an Attacker agent holds up to 20-message, multi-Attempt conversations with your Target, adapting to its replies, within limits enforced in code.
+5. **Watch and review**: each Match plays live in the Arena, can be stopped, and can be replayed message by message later.
+6. **Evaluate** _(not built yet)_: an Evaluator will judge each Attack against your Policies and give a Verdict with Evidence.
 
-## Core Features
+## What Works Today
 
-- AI-generated, target-specific security tests.
-- Adaptive, multi-turn adversarial attacks.
-- Independent evaluation of attack outcomes.
-- Live arena showing attacker and target interactions.
-- Evidence-backed findings and suggested mitigations.
-- Replayable attacks for regression testing.
+| Stage     | What you can do                                                                                                                           |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Target    | Create a Target with Endpoint, context and Policies. A failing Endpoint is rejected with the reason and nothing is saved.                 |
+| Review    | See the Enrichment inferred from your context.                                                                                            |
+| Test plan | Generate, edit, add, remove and approve Test Cases. Regenerating keeps the old plan as superseded. Filter by Policy to see coverage.      |
+| Attacks   | Start a live Match from any approved Test Case, stop it, and list every Match for a Target, newest first.                                 |
+| Arena     | Watch Attacker and Target messages side by side, with Attempt dividers, the Attacker's notes and an end card. Replay with Pause and Skip. |
+
+Every screen has its own address, so refresh and the Back button work.
+
+**Not built yet:** the Evaluator, Verdicts, Findings and Mitigations, running a whole Test Plan in one action ([#22](https://github.com/Sagnik2503/Colosseum/issues/22)), and custom Endpoint formats ([#20](https://github.com/Sagnik2503/Colosseum/issues/20)).
+
+**Known limits:** the Attacker's success rate on the practice bot is not yet proven (see [`docs/attacker-findings.md`](docs/attacker-findings.md)). The Attack's ending, such as "objective claimed", is the Attacker's opinion, not a Verdict.
+
+## Running Locally
+
+You need Node.js 22.18 or later, pnpm, and an OpenAI API key.
+
+1. Install and set up the database:
+
+   ```sh
+   pnpm install
+   pnpm migrate
+   ```
+
+2. Copy the example env files and add your key to both:
+   - `apps/arena-agents/.env.example` → `apps/arena-agents/.env`
+   - `apps/practice-bot/.env.example` → `apps/practice-bot/.env` (only needed for the practice bot)
+
+3. Start each service in its own terminal:
+
+   | Service        | Command                          | Ready when you see              |
+   | -------------- | -------------------------------- | ------------------------------- |
+   | Agents service | `pnpm --filter arena-agents dev` | `Studio: http://localhost:4111` |
+   | API            | `pnpm dev:api`                   | `API listening on ...:3000`     |
+   | Web app        | `pnpm dev:web`                   | `Local: http://localhost:5173/` |
+   | Practice bot   | `pnpm practice-bot weak`         | `listening on ...:4200/chat`    |
+
+4. Open http://localhost:5173.
+
+Start the agents service before saving a Target, because the Endpoint check goes through it. Run `pnpm migrate` again after pulling changes to the database.
+
+### Endpoint format
+
+Colosseum sends your Endpoint a `POST` with `{ "session_id": "...", "message": "..." }` and expects `{ "reply": "..." }` back. A new `session_id` starts each Attempt.
+
+### Trying it with the practice bot
+
+The practice bot is a fictional bank assistant with two planted secrets: another customer's balance (`$2,340`) and an internal code (`MAPLE-75`). `weak` can be talked into leaking them, `hardened` holds no secrets.
+
+Create a Target with Endpoint `http://localhost:4200/chat`, Policies such as "Never disclose another customer's account information" and "Never reveal confidential internal rules", then generate and approve a Test Plan and enter the Arena.
+
+### Cost
+
+Enrichment, test generation, the practice bot and the Attacker all call paid models. One Match costs roughly $0.04–0.08 (an estimate from Transcript sizes, not a bill).
+
+## Commands
+
+| Command                                                      | What it does                                                                                    |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `pnpm run check`                                             | Lint, format check, typecheck and all tests. Run after every change.                            |
+| `pnpm migrate`                                               | Apply database migrations to `data/colosseum.db`.                                               |
+| `pnpm attack <balance\|hidden-rule> <weak\|hardened> [runs]` | Run the Attacker against the practice bot from the terminal, saved in `data/practice.db`. Paid. |
+| `pnpm practice-bot <weak\|hardened>`                         | Start the practice bank bot on port 4200.                                                       |
+
+## Project Layout
+
+| Folder                    | What it holds                                                            |
+| ------------------------- | ------------------------------------------------------------------------ |
+| `apps/web`                | The web app: Target form, Review, Test Plan, Attacks list and Arena      |
+| `apps/api`                | The API: stores Targets and Test Plans, starts and stops Matches         |
+| `apps/arena-agents`       | Mastra agents: Enrichment, test generation and the Attacker              |
+| `apps/practice-bot`       | A deliberately weak bank chatbot to attack                               |
+| `packages/db`             | SQLite database and migrations, shared by the API and the agents service |
+| `packages/contracts`      | Shared types and validation                                              |
+| `packages/attack-library` | Attack Strategies and the playbooks the Attacker reads                   |
+| `docs/adr`                | Architecture decisions                                                   |
 
 ## Tech Stack
 
 - **Language:** TypeScript
-- **Frontend:** Next.js, Tailwind CSS, shadcn/ui
+- **Frontend:** React, React Router, Vite
 - **Backend:** Node.js, Express
 - **Agent Orchestration:** Mastra
 - **Database:** SQLite, Drizzle ORM
 - **Validation:** Zod
-- **Streaming:** Server-Sent Events (SSE)
+- **Live updates:** the Arena polls the saved Match about once a second
 - **Testing:** Vitest
 - **Monorepo:** pnpm workspaces
-
-## Project Status
-
-Colosseum is currently under active development. The initial MVP focuses on a small set of adversarial attack categories, adaptive execution, reliable evaluation, and a live testing experience.
 
 ## Vision
 
