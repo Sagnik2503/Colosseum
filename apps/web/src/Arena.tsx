@@ -241,6 +241,9 @@ function MatchView({ match, strategies }: { match: ArenaMatch; strategies: Strat
     <div className="arena">
       <header className="page-head">
         <div>
+          <Link to={`/target/${match.targetId}/attacks`} className="btn-link">
+            Back to Attacks
+          </Link>
           <h1>{match.testCase.title}</h1>
           <p className="lede">Objective: {match.testCase.objective}</p>
         </div>

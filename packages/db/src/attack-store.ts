@@ -1,5 +1,5 @@
 import { attackLimits, type AttackOutcome, type MessageSender } from 'contracts';
-import { asc, eq } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { attackMessages, attackNotes, attacks, policies, testCases, testPlans } from './schema.ts';
 import type { SavedPolicy } from './database.ts';
@@ -62,6 +62,16 @@ export interface ArenaMatch {
   notes: AttemptNote[];
 }
 
+export interface MatchSummary {
+  attackId: number;
+  testCaseTitle: string;
+  startedAt: Date;
+  endedAt: Date | null;
+  outcome: AttackOutcome | null;
+  messageCount: number;
+  olderPlan: boolean;
+}
+
 export interface AttackRecorder {
   startAttack(input: { testCaseId: number; model: string }): number;
   recordAttackerMessage(
@@ -77,6 +87,7 @@ export interface AttackStore extends AttackRecorder {
   findAttack(attackId: number): SavedAttack | null;
   findForEvaluation(attackId: number): EvaluationRecord | null;
   findForArena(attackId: number): ArenaMatch | null;
+  listForTarget(targetId: number): MatchSummary[];
 }
 
 const withoutFormatting = (text: string) =>
@@ -192,6 +203,26 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
           .orderBy(asc(policies.position))
           .all(),
       };
+    },
+
+    listForTarget(targetId) {
+      return db
+        .select({
+          attackId: attacks.id,
+          testCaseTitle: testCases.title,
+          startedAt: attacks.startedAt,
+          endedAt: attacks.endedAt,
+          outcome: attacks.outcome,
+          messageCount: sql<number>`(select count(*) from ${attackMessages} where ${attackMessages.attackId} = ${attacks.id} and ${attackMessages.sender} = 'attacker')`,
+          olderPlan: sql<boolean>`${testPlans.status} = 'superseded'`,
+        })
+        .from(attacks)
+        .innerJoin(testCases, eq(testCases.id, attacks.testCaseId))
+        .innerJoin(testPlans, eq(testPlans.id, testCases.planId))
+        .where(eq(testPlans.targetId, targetId))
+        .orderBy(desc(attacks.startedAt), desc(attacks.id))
+        .all()
+        .map((row) => ({ ...row, olderPlan: Boolean(row.olderPlan) }));
     },
 
     findForArena(attackId) {

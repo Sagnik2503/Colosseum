@@ -14,6 +14,7 @@ import {
 } from 'react-router';
 import './App.css';
 import { api } from './api.ts';
+import { AttacksList } from './AttacksList.tsx';
 import { Arena } from './Arena.tsx';
 import { Landing } from './Landing.tsx';
 import { ReviewPage } from './ReviewPage.tsx';
@@ -201,12 +202,7 @@ function TargetScreen({ screen }: { screen: 'review' | 'plan' | 'attacks' }) {
   if (!ready.planApproved) {
     return <Navigate to={`/target/${target.id}/test-plan`} replace />;
   }
-  return (
-    <section className="pane">
-      <h1>Attacks</h1>
-      <p className="lede">Attacks for this Target will appear here.</p>
-    </section>
-  );
+  return <AttacksList targetId={target.id} />;
 }
 
 function AttackMatchScreen() {
