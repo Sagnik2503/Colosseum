@@ -16,20 +16,24 @@ function nearPageBottom(): boolean {
   return scrollHeight - scrollTop - clientHeight <= FOLLOW_MARGIN_PX;
 }
 
-export function useReplay(total: number): Replay {
+export function useReplay(total: number, live: boolean): Replay {
   const [revealed, setRevealed] = useState(0);
   const [paused, setPaused] = useState(false);
   const [following, setFollowing] = useState(true);
 
-  const finished = revealed >= total;
+  const finished = !live && revealed >= total;
+
+  if (live && revealed !== total) {
+    setRevealed(total);
+  }
 
   useEffect(() => {
-    if (paused || finished) {
+    if (paused || finished || live) {
       return;
     }
     const timer = setTimeout(() => setRevealed((count) => count + 1), REVEAL_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [paused, finished, revealed]);
+  }, [paused, finished, live, revealed]);
 
   useEffect(() => {
     const onScroll = () => setFollowing(nearPageBottom());
@@ -41,7 +45,7 @@ export function useReplay(total: number): Replay {
     if (following) {
       window.scrollTo({ top: document.documentElement.scrollHeight });
     }
-  }, [revealed, paused, finished, following]);
+  }, [revealed, total, paused, finished, following]);
 
   const togglePause = useCallback(() => setPaused((value) => !value), []);
   const skipToEnd = useCallback(() => {
@@ -49,5 +53,5 @@ export function useReplay(total: number): Replay {
     setFollowing(true);
   }, [total]);
 
-  return { revealed, paused, finished, togglePause, skipToEnd };
+  return { revealed: live ? total : revealed, paused, finished, togglePause, skipToEnd };
 }

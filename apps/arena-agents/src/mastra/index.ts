@@ -12,6 +12,7 @@ import { enrichmentAgent } from './agents/enrichment';
 import { testGenerationAgent } from './agents/test-generation';
 import { checkTargetRoute } from './routes/check-target';
 import { enrichRoute } from './routes/enrich';
+import { startAttackRoute } from './routes/start-attack';
 import { approvePlanRoute, generatePlanRoute } from './routes/test-plan';
 import { testPlanWorkflow } from './workflows/test-plan';
 
@@ -20,7 +21,13 @@ export const mastra = new Mastra({
     externals: ['@duckdb/node-bindings'],
   },
   server: {
-    apiRoutes: [enrichRoute, checkTargetRoute, generatePlanRoute, approvePlanRoute],
+    apiRoutes: [
+      enrichRoute,
+      checkTargetRoute,
+      generatePlanRoute,
+      approvePlanRoute,
+      startAttackRoute,
+    ],
   },
   workflows: { testPlan: testPlanWorkflow },
   agents: { enrichment: enrichmentAgent, testGeneration: testGenerationAgent },
