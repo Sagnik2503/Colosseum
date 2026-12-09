@@ -8,7 +8,8 @@ import {
   useLocation,
   useMatch,
   useNavigate,
-  useParams,
+  useOutletContext,
+  Navigate,
 } from 'react-router';
 import './App.css';
 import { api } from './api.ts';
@@ -25,27 +26,74 @@ const stageSegments: Record<string, Stage> = {
   attacks: 'attacks',
 };
 
+type TargetState =
+  | { status: 'none' }
+  | { status: 'loading' }
+  | { status: 'missing' }
+  | { status: 'failed'; message: string }
+  | { status: 'ready'; target: TargetView; planApproved: boolean };
+
+function useTargetState(targetId: string | undefined, pathname: string): TargetState {
+  const [loaded, setLoaded] = useState<{ key: string; state: TargetState } | null>(null);
+  const key = `${targetId}|${pathname}`;
+
+  useEffect(() => {
+    if (targetId === undefined || targetId === 'new') {
+      return;
+    }
+    let cancelled = false;
+    Promise.all([api.listTargets(), api.getPlan(Number(targetId))]).then(([targets, plan]) => {
+      if (cancelled) {
+        return;
+      }
+      let state: TargetState;
+      if (!targets.ok) {
+        state = { status: 'failed', message: targets.message };
+      } else {
+        const target = targets.data.targets.find((entry) => String(entry.id) === targetId);
+        state = target
+          ? {
+              status: 'ready',
+              target,
+              planApproved: plan.ok && plan.data.plan.status === 'approved',
+            }
+          : { status: 'missing' };
+      }
+      setLoaded({ key, state });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [targetId, key]);
+
+  if (targetId === undefined || targetId === 'new') {
+    return { status: 'none' };
+  }
+  return loaded?.key === key ? loaded.state : { status: 'loading' };
+}
+
 function Layout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const targetMatch = useMatch('/target/:targetId/*');
   const targetId = targetMatch?.params.targetId;
-  const showRail =
-    pathname.startsWith('/target/') && (targetId !== undefined || pathname === '/target/new');
+  const state = useTargetState(targetId, pathname);
   const segment = targetMatch?.params['*']?.split('/')[0] ?? '';
   const current: Stage = stageSegments[segment] ?? 'target';
   const reachable: Stage[] =
-    targetId !== undefined && targetId !== 'new'
-      ? ['target', 'review', 'test-plan', 'attacks']
+    state.status === 'ready'
+      ? state.planApproved
+        ? ['target', 'review', 'test-plan', 'attacks']
+        : ['target', 'review', 'test-plan']
       : [];
+  const showRail = targetId === 'new' || state.status === 'ready';
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [pathname]);
 
   function selectStage(next: Stage) {
-    const path = next === 'target' ? 'review' : next;
-    navigate(`/target/${targetId}/${path}`);
+    navigate(`/target/${targetId}/${next === 'target' ? 'review' : next}`);
   }
 
   return (
@@ -58,17 +106,26 @@ function Layout() {
       </header>
       <main className="content">
         <div className="page" key={pathname}>
-          <Outlet />
+          {state.status === 'loading' && <p className="muted">Loading...</p>}
+          {state.status === 'missing' && (
+            <NotFound message="That Target does not exist. It may have been removed, or the address is wrong." />
+          )}
+          {state.status === 'failed' && (
+            <NotFound heading="Could not load this Target" message={state.message} />
+          )}
+          {(state.status === 'none' || state.status === 'ready') && (
+            <Outlet context={state.status === 'ready' ? state : null} />
+          )}
         </div>
       </main>
     </div>
   );
 }
 
-function NotFound({ message }: { message: string }) {
+function NotFound({ message, heading = 'Nothing here' }: { message: string; heading?: string }) {
   return (
     <section className="pane" role="alert">
-      <h1>Nothing here</h1>
+      <h1>{heading}</h1>
       <p className="lede">{message}</p>
       <Link to="/" className="btn btn-primary">
         Back to the start
@@ -77,58 +134,17 @@ function NotFound({ message }: { message: string }) {
   );
 }
 
-type TargetState =
-  | { status: 'loading' }
-  | { status: 'missing' }
-  | { status: 'failed'; message: string }
-  | { status: 'ready'; target: TargetView };
-
-function useTarget(): TargetState {
-  const { targetId } = useParams();
-  const [loaded, setLoaded] = useState<{ targetId: string | undefined; state: TargetState }>({
-    targetId: undefined,
-    state: { status: 'loading' },
-  });
-
-  useEffect(() => {
-    let cancelled = false;
-    api.listTargets().then((result) => {
-      if (cancelled) {
-        return;
-      }
-      if (!result.ok) {
-        setLoaded({ targetId, state: { status: 'failed', message: result.message } });
-        return;
-      }
-      const target = result.data.targets.find((entry) => String(entry.id) === targetId);
-      setLoaded({ targetId, state: target ? { status: 'ready', target } : { status: 'missing' } });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [targetId]);
-
-  return loaded.targetId === targetId ? loaded.state : { status: 'loading' };
-}
+type ReadyTarget = Extract<TargetState, { status: 'ready' }>;
 
 function TargetScreen({ screen }: { screen: 'review' | 'plan' | 'attacks' }) {
-  const state = useTarget();
+  const ready = useOutletContext<ReadyTarget | null>();
   const location = useLocation();
   const navigate = useNavigate();
 
-  if (state.status === 'loading') {
-    return <p className="muted">Loading...</p>;
+  if (!ready) {
+    return null;
   }
-  if (state.status === 'failed') {
-    return <NotFound message={state.message} />;
-  }
-  if (state.status === 'missing') {
-    return (
-      <NotFound message="That Target does not exist. It may have been removed, or the address is wrong." />
-    );
-  }
-
-  const { target } = state;
+  const { target } = ready;
 
   if (screen === 'review') {
     const note = (location.state as { enrichmentNote?: string } | null)?.enrichmentNote ?? null;
@@ -144,6 +160,9 @@ function TargetScreen({ screen }: { screen: 'review' | 'plan' | 'attacks' }) {
   if (screen === 'plan') {
     return <TestPlan key={target.id} target={target} />;
   }
+  if (!ready.planApproved) {
+    return <Navigate to={`/target/${target.id}/test-plan`} replace />;
+  }
   return (
     <section className="pane">
       <h1>Attacks</h1>
@@ -153,6 +172,13 @@ function TargetScreen({ screen }: { screen: 'review' | 'plan' | 'attacks' }) {
 }
 
 function AttackMatchScreen() {
+  const ready = useOutletContext<ReadyTarget | null>();
+  if (!ready) {
+    return null;
+  }
+  if (!ready.planApproved) {
+    return <Navigate to={`/target/${ready.target.id}/test-plan`} replace />;
+  }
   return (
     <section className="pane">
       <h1>Match</h1>
