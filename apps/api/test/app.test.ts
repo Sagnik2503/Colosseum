@@ -6,6 +6,7 @@ import { createDatabase } from 'db';
 import { createApp } from '../src/app.ts';
 import type { Enricher } from '../src/enricher.ts';
 import type { Planner } from '../src/planner.ts';
+import { AgentsServiceError, type TargetCheck, type TargetChecker } from '../src/target-checker.ts';
 
 const validContext = {
   purpose: 'Answers questions about a customer bank account.',
@@ -42,6 +43,8 @@ describe('api', () => {
   let server: Server;
   let baseUrl: string;
   let enrich: (target: Target) => Promise<Enrichment>;
+  let checkEndpoint: (endpoint: string) => Promise<TargetCheck>;
+  let checkedEndpoints: string[];
 
   beforeAll(
     () =>
@@ -49,11 +52,17 @@ describe('api', () => {
         database = createDatabase({ path: ':memory:' });
         database.migrate();
         const enricher: Enricher = { enrich: (target) => enrich(target) };
+        const targetChecker: TargetChecker = {
+          check: (endpoint) => {
+            checkedEndpoints.push(endpoint);
+            return checkEndpoint(endpoint);
+          },
+        };
         const planner: Planner = {
           generate: async () => ({ runId: 'unused', testCases: [] }),
           approve: async () => {},
         };
-        const app = createApp(database, enricher, planner);
+        const app = createApp(database, enricher, planner, targetChecker);
         server = app.listen(0, () => {
           const { port } = server.address() as AddressInfo;
           baseUrl = `http://localhost:${port}`;
@@ -64,6 +73,8 @@ describe('api', () => {
 
   beforeEach(() => {
     enrich = async () => enrichment;
+    checkedEndpoints = [];
+    checkEndpoint = async () => ({ ok: true });
   });
 
   afterAll(
@@ -108,6 +119,74 @@ describe('api', () => {
     expect(res.status).toBe(400);
     expect(res.headers.get('content-type')).toContain('application/json');
     expect(await res.json()).toEqual({ error: 'Request body must be valid JSON' });
+  });
+
+  test('POST /targets checks the Endpoint before saving', async () => {
+    const res = await postTarget(validTarget);
+
+    expect(res.status).toBe(201);
+    expect(checkedEndpoints).toEqual([validTarget.endpoint]);
+  });
+
+  test.each([
+    'The Target answered with status 404',
+    "The Target's reply was not JSON",
+    'The Target\'s reply was JSON without a text field named "reply"',
+    'The Target did not reply within 15 seconds',
+    "The Target's reply was larger than 100000 bytes",
+    'Could not reach the Target: connect ECONNREFUSED',
+  ])(
+    'POST /targets saves nothing and returns the reason when the check fails: %s',
+    async (reason) => {
+      checkEndpoint = async () => ({ ok: false, reason });
+      const before = (await listTargets()).length;
+
+      const res = await postTarget(validTarget);
+
+      expect(res.status).toBe(422);
+      const body = (await res.json()) as { error: string; code: string };
+      expect(body.code).toBe('endpoint_check_failed');
+      expect(body.error).toContain(reason);
+      expect(await listTargets()).toHaveLength(before);
+    },
+  );
+
+  test('POST /targets reports an unreachable agents service separately and saves nothing', async () => {
+    checkEndpoint = async () => {
+      throw new Error('fetch failed');
+    };
+    const before = (await listTargets()).length;
+
+    const res = await postTarget(validTarget);
+
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as { error: string; code: string };
+    expect(body.code).toBe('agents_service_unreachable');
+    expect(body.error).toContain('agents service');
+    expect(await listTargets()).toHaveLength(before);
+  });
+
+  test('POST /targets reports an agents service HTTP error with its status and saves nothing', async () => {
+    checkEndpoint = async () => {
+      throw new AgentsServiceError('Connection check failed with status 500', 500);
+    };
+    const before = (await listTargets()).length;
+
+    const res = await postTarget(validTarget);
+
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as { error: string; code: string };
+    expect(body.code).toBe('agents_service_error');
+    expect(body.error).toContain('status 500');
+    expect(body.error).not.toContain('unreachable');
+    expect(await listTargets()).toHaveLength(before);
+  });
+
+  test('POST /targets does not run the check for an invalid target', async () => {
+    const res = await postTarget({ ...validTarget, policies: [] });
+
+    expect(res.status).toBe(400);
+    expect(checkedEndpoints).toEqual([]);
   });
 
   test('GET / returns hello world', async () => {

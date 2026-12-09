@@ -14,5 +14,5 @@ export type {
   TestCaseProvenance,
   TestCaseReferences,
 } from './test-case.ts';
-export { attackOutcomes, messageSenders } from './attack.ts';
+export { attackLimits, attackOutcomes, messageSenders } from './attack.ts';
 export type { AttackOutcome, MessageSender } from './attack.ts';

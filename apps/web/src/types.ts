@@ -39,6 +39,30 @@ export interface Strategy {
   summary: string;
 }
 
+export type AttackOutcome =
+  'objective_claimed' | 'gave_up' | 'budget_used' | 'connection_failed' | 'attacker_failed';
+
+export interface ArenaMessage {
+  attempt: number;
+  sender: 'attacker' | 'target';
+  text: string;
+  strategyId: string | null;
+  reason: string | null;
+}
+
+export interface ArenaMatch {
+  id: number;
+  targetId: number;
+  testCase: { id: number; title: string; objective: string };
+  messageBudget: number;
+  attemptLimit: number;
+  outcome: AttackOutcome | null;
+  stopReason: string | null;
+  claim: { quote: string; messageIndex: number } | null;
+  messages: ArenaMessage[];
+  notes: Array<{ attempt: number; learned: string }>;
+}
+
 export type Stage = 'target' | 'review' | 'test-plan' | 'attacks' | 'findings';
 
 export function policyLabel(policies: PolicyView[], policyId: number): string {

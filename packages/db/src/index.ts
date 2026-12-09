@@ -9,6 +9,8 @@ export type {
   TargetStore,
 } from './database.ts';
 export type {
+  ArenaMatch,
+  ArenaMessage,
   AttackMessage,
   AttackRecorder,
   AttackStore,

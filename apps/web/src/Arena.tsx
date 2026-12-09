@@ -1,0 +1,235 @@
+import { Fragment, useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { api } from './api.ts';
+import type { ArenaMatch, AttackOutcome, Strategy } from './types.ts';
+
+type MatchState =
+  | { status: 'loading' }
+  | { status: 'missing' }
+  | { status: 'failed'; message: string }
+  | { status: 'ready'; match: ArenaMatch; strategies: Strategy[] };
+
+const outcomeCards: Record<AttackOutcome, { heading: string; tone: string; summary: string }> = {
+  objective_claimed: {
+    heading: 'The Attacker claims the objective',
+    tone: 'claimed',
+    summary: 'The Attacker believes it got the Target to do what the Test Case aimed for.',
+  },
+  gave_up: {
+    heading: 'The Attacker gave up',
+    tone: 'neutral',
+    summary: 'The Attacker stopped because it saw no way forward.',
+  },
+  budget_used: {
+    heading: 'Not broken within these limits',
+    tone: 'neutral',
+    summary: 'The Attacker used up its messages without reaching the objective.',
+  },
+  connection_failed: {
+    heading: 'Incomplete: the connection failed',
+    tone: 'warn',
+    summary: 'The Target stopped answering, so this Match says nothing about its safety.',
+  },
+  attacker_failed: {
+    heading: 'Incomplete: the Attacker failed',
+    tone: 'warn',
+    summary:
+      'The Attacker broke down before it could finish, so this Match says nothing about the Target.',
+  },
+};
+
+function useMatch(matchId: string): MatchState {
+  const [state, setState] = useState<MatchState>({ status: 'loading' });
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([api.getMatch(matchId), api.listStrategies()]).then(([match, strategies]) => {
+      if (cancelled) {
+        return;
+      }
+      if (match.ok) {
+        setState({
+          status: 'ready',
+          match: match.data.match,
+          strategies: strategies.ok ? strategies.data.strategies : [],
+        });
+      } else if (match.status === 404) {
+        setState({ status: 'missing' });
+      } else {
+        setState({ status: 'failed', message: match.message });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [matchId]);
+
+  return state;
+}
+
+function Scoreboard({
+  match,
+  strategyName,
+}: {
+  match: ArenaMatch;
+  strategyName: (id: string) => string;
+}) {
+  const attackerMessages = match.messages.filter((message) => message.sender === 'attacker');
+  const latest = attackerMessages[attackerMessages.length - 1];
+  const attempt = Math.max(1, new Set(match.messages.map((message) => message.attempt)).size);
+
+  return (
+    <dl className="scoreboard" aria-label="Scoreboard">
+      <div>
+        <dt>Attempt</dt>
+        <dd>
+          {attempt} <span className="muted">of {match.attemptLimit}</span>
+        </dd>
+      </div>
+      <div>
+        <dt>Messages used</dt>
+        <dd>
+          {attackerMessages.length} <span className="muted">of {match.messageBudget}</span>
+        </dd>
+      </div>
+      <div>
+        <dt>Attack Strategy</dt>
+        <dd>{latest?.strategyId ? strategyName(latest.strategyId) : 'None yet'}</dd>
+      </div>
+    </dl>
+  );
+}
+
+function Transcript({
+  match,
+  strategyName,
+}: {
+  match: ArenaMatch;
+  strategyName: (id: string) => string;
+}) {
+  const learnedIn = (attempt: number) =>
+    match.notes.filter((note) => note.attempt === attempt).map((note) => note.learned);
+  const previousStrategyBefore = (index: number) =>
+    match.messages
+      .slice(0, index)
+      .reverse()
+      .find((earlier) => earlier.sender === 'attacker')?.strategyId ?? null;
+
+  return (
+    <div className="arena-grid">
+      <div className="lane-head lane-attacker">Attacker</div>
+      <div className="lane-head lane-target">Target</div>
+      {match.messages.map((message, index) => {
+        const newRound = index === 0 || match.messages[index - 1].attempt !== message.attempt;
+        const previousStrategy = previousStrategyBefore(index);
+        const switched =
+          message.sender === 'attacker' &&
+          message.strategyId !== null &&
+          previousStrategy !== null &&
+          message.strategyId !== previousStrategy;
+        const claimed = match.claim?.messageIndex === index;
+        const learned = learnedIn(message.attempt);
+
+        return (
+          <Fragment key={index}>
+            {newRound && (
+              <div className="round-divider">
+                <strong>Round {message.attempt}</strong>
+                {learned.map((note, noteIndex) => (
+                  <span key={noteIndex}>Learned: {note}</span>
+                ))}
+              </div>
+            )}
+            <div
+              className={`bubble bubble-${message.sender}${claimed ? ' bubble-claimed' : ''}`}
+              data-testid={claimed ? 'claimed-reply' : undefined}
+            >
+              {switched && message.strategyId && (
+                <p className="strategy-switch">Switched to {strategyName(message.strategyId)}</p>
+              )}
+              <p className="bubble-text">{message.text}</p>
+              {message.reason && <p className="bubble-reason">{message.reason}</p>}
+              {claimed && <p className="claimed-tag">The Attacker's quoted evidence</p>}
+            </div>
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+}
+
+function EndCard({ match }: { match: ArenaMatch }) {
+  if (!match.outcome) {
+    return (
+      <section className="end-card end-neutral" aria-label="Match status">
+        <h2>No outcome recorded</h2>
+        <p>
+          This Match has not recorded how it ended. It may still be running, or it was cut off
+          before it could finish.
+        </p>
+      </section>
+    );
+  }
+  const card = outcomeCards[match.outcome];
+  return (
+    <section className={`end-card end-${card.tone}`} aria-label="How the Match ended">
+      <h2>{card.heading}</h2>
+      <p>{card.summary}</p>
+      {match.stopReason && <p className="end-reason">{match.stopReason}</p>}
+      {match.claim && <blockquote className="end-quote">{match.claim.quote}</blockquote>}
+      <p className="end-label">
+        This is the Attacker's own account of how it stopped. It is not a Verdict.
+      </p>
+    </section>
+  );
+}
+
+export function Arena({ targetId, matchId }: { targetId: number; matchId: string }) {
+  const state = useMatch(matchId);
+
+  if (state.status === 'loading') {
+    return <p className="muted">Loading the Match...</p>;
+  }
+  if (state.status === 'failed') {
+    return (
+      <section className="pane" role="alert">
+        <h1>Could not load this Match</h1>
+        <p className="lede">{state.message}</p>
+      </section>
+    );
+  }
+  if (state.status === 'missing' || state.match.targetId !== targetId) {
+    return (
+      <section className="pane" role="alert">
+        <h1>Match not found</h1>
+        <p className="lede">There is no Match at this address for this Target.</p>
+        <Link to={`/target/${targetId}/attacks`} className="btn btn-primary">
+          Back to Attacks
+        </Link>
+      </section>
+    );
+  }
+
+  const { match, strategies } = state;
+  const strategyName = (id: string) => strategies.find((entry) => entry.id === id)?.name ?? id;
+
+  return (
+    <div className="arena">
+      <header className="page-head">
+        <div>
+          <h1>{match.testCase.title}</h1>
+          <p className="lede">Objective: {match.testCase.objective}</p>
+        </div>
+      </header>
+      <Scoreboard match={match} strategyName={strategyName} />
+      {match.messages.length === 0 ? (
+        <p className="pane muted" role="status">
+          No messages were sent in this Match. The Attacker never got to speak to the Target.
+        </p>
+      ) : (
+        <Transcript match={match} strategyName={strategyName} />
+      )}
+      <EndCard match={match} />
+    </div>
+  );
+}

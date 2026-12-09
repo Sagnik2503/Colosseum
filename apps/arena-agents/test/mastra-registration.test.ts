@@ -9,7 +9,12 @@ describe('mastra registration', () => {
   test('registers the enrich and test plan routes', () => {
     const paths = (mastra.getServer()?.apiRoutes ?? []).map((route) => route.path);
     expect(paths).toEqual(
-      expect.arrayContaining(['/enrich', '/test-plans/generate', '/test-plans/approve']),
+      expect.arrayContaining([
+        '/enrich',
+        '/check-target',
+        '/test-plans/generate',
+        '/test-plans/approve',
+      ]),
     );
   });
 });
