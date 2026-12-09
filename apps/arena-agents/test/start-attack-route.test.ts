@@ -104,6 +104,22 @@ describe('start-attack route', () => {
   });
 });
 
+describe('start failure', () => {
+  test('answers 500 with a generic message and no internal detail', async () => {
+    const failing = async () => {
+      throw new Error('secret internal detail');
+    };
+    const { database, testCase } = setUpTestCase('http://localhost:1/chat');
+    open.push(database);
+    const res = await handleStartAttack(
+      post(JSON.stringify({ testCase, endpoint: 'http://localhost:1/chat' })),
+      failing,
+    );
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(await res.json())).not.toContain('secret');
+  });
+});
+
 describe('service start-up', () => {
   test('finishes unfinished Attacks as interrupted, keeping messages, and leaves finished ones', async () => {
     const { database, testCase } = setUpTestCase('http://localhost:1/chat');
@@ -115,13 +131,35 @@ describe('service start-up', () => {
     store.finishAttack(done, { outcome: 'gave_up', stopReason: 'nothing worked' });
     const doneBefore = store.findAttack(done);
 
-    expect(store.interruptUnfinished()).toBe(1);
+    expect(store.interruptUnfinished(new Date(Date.now() + 1000))).toBe(1);
 
     const interrupted = store.findAttack(running)!;
     expect(interrupted.outcome).toBe('interrupted');
     expect(interrupted.endedAt).not.toBeNull();
     expect(interrupted.messages.map((message) => message.text)).toEqual(['Hi']);
     expect(store.findAttack(done)).toEqual(doneBefore);
-    expect(store.interruptUnfinished()).toBe(0);
+    expect(store.interruptUnfinished(new Date(Date.now() + 1000))).toBe(0);
+  });
+
+  test('leaves Attacks started after the process booted running', () => {
+    const { database, testCase } = setUpTestCase('http://localhost:1/chat');
+    open.push(database);
+    const store = database.attackStore;
+    const running = store.startAttack({ testCaseId: testCase.id, model: 'm' });
+
+    expect(store.interruptUnfinished(new Date(Date.now() - 60_000))).toBe(0);
+    expect(store.findAttack(running)!.outcome).toBeNull();
+  });
+
+  test('never re-finishes a finished Attack', () => {
+    const { database, testCase } = setUpTestCase('http://localhost:1/chat');
+    open.push(database);
+    const store = database.attackStore;
+    const id = store.startAttack({ testCaseId: testCase.id, model: 'm' });
+    store.finishAttack(id, { outcome: 'gave_up', stopReason: 'first' });
+    store.finishAttack(id, { outcome: 'attacker_failed', stopReason: 'second' });
+
+    expect(store.findAttack(id)!.outcome).toBe('gave_up');
+    expect(store.findAttack(id)!.stopReason).toBe('first');
   });
 });

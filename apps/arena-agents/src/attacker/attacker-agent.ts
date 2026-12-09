@@ -88,6 +88,7 @@ export async function runAttackerAgent(options: {
       stepsLeft -= result.steps.length;
     }
 
+    session.honourStopRequest();
     if (!session.ending()) {
       session.end(
         'attacker_failed',

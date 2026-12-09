@@ -24,7 +24,7 @@ const startedFormat = new Intl.DateTimeFormat(undefined, {
 });
 
 function messageLabel(count: number) {
-  return count === 1 ? '1 message' : `${count} messages`;
+  return count === 1 ? '1 Attacker message' : `${count} Attacker messages`;
 }
 
 function MatchRow({ targetId, match }: { targetId: number; match: MatchSummary }) {

@@ -780,4 +780,24 @@ describe('runAttack', () => {
     expect(outcome).toBe('stopped');
     expect(bot.received).toEqual([]);
   });
+
+  test('ends as stopped when the stop arrives during the last reply and the model then quits', async () => {
+    const bot = await startBot(({ message }) => {
+      database.attackStore.requestStop(1);
+      return { body: JSON.stringify({ reply: `Reply to: ${message}` }) };
+    });
+    const { database, testCase } = setUpTestCase(bot.endpoint);
+    closers.push(bot.close, database.close);
+    const { model } = scriptedModel([calls(send('One')), says('Done.')]);
+
+    const { attackId, outcome } = await runAttack({
+      testCase,
+      endpoint: bot.endpoint,
+      recorder: database.attackStore,
+      model,
+    });
+
+    expect(outcome).toBe('stopped');
+    expect(database.attackStore.findAttack(attackId)!.outcome).toBe('stopped');
+  });
 });
