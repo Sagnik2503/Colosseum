@@ -6,13 +6,13 @@ import express, {
 } from 'express';
 import { attackLibrary } from 'attack-library';
 import { TargetSchema } from 'contracts';
-import type { PlanStore, TargetStore } from 'db';
+import type { AttackStore, PlanStore, TargetStore } from 'db';
 import type { Enricher } from './enricher.ts';
 import type { Planner } from './planner.ts';
 import { createTestPlanRouter } from './test-plans.ts';
 
 export function createApp(
-  stores: { targetStore: TargetStore; planStore: PlanStore },
+  stores: { targetStore: TargetStore; planStore: PlanStore; attackStore: AttackStore },
   enricher: Enricher,
   planner: Planner,
 ): Express {
@@ -75,6 +75,15 @@ export function createApp(
           'The target was saved, but inferred context is unavailable right now. Try again later.',
       });
     }
+  });
+
+  app.get('/attacks/:attackId', (req: Request, res: Response) => {
+    const attackId = Number(req.params.attackId);
+    const match = Number.isInteger(attackId) ? stores.attackStore.findForArena(attackId) : null;
+    if (!match) {
+      return res.status(404).json({ error: 'Match not found' });
+    }
+    return res.json({ match });
   });
 
   app.use(

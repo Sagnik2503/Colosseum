@@ -1,4 +1,4 @@
-import type { AttackOutcome, MessageSender } from 'contracts';
+import { attackLimits, type AttackOutcome, type MessageSender } from 'contracts';
 import { asc, eq } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { attackMessages, attackNotes, attacks, policies, testCases, testPlans } from './schema.ts';
@@ -38,6 +38,30 @@ export interface EvaluationRecord {
   policies: SavedPolicy[];
 }
 
+export interface ArenaMessage {
+  attempt: number;
+  sender: MessageSender;
+  text: string;
+  sentAt: Date;
+  strategyId: string | null;
+  reason: string | null;
+}
+
+export interface ArenaMatch {
+  id: number;
+  targetId: number;
+  testCase: { id: number; title: string; objective: string };
+  messageBudget: number;
+  attemptLimit: number;
+  outcome: AttackOutcome | null;
+  stopReason: string | null;
+  claim: { quote: string; messageIndex: number } | null;
+  startedAt: Date;
+  endedAt: Date | null;
+  messages: ArenaMessage[];
+  notes: AttemptNote[];
+}
+
 export interface AttackRecorder {
   startAttack(input: { testCaseId: number; model: string }): number;
   recordAttackerMessage(
@@ -52,6 +76,26 @@ export interface AttackRecorder {
 export interface AttackStore extends AttackRecorder {
   findAttack(attackId: number): SavedAttack | null;
   findForEvaluation(attackId: number): EvaluationRecord | null;
+  findForArena(attackId: number): ArenaMatch | null;
+}
+
+const withoutFormatting = (text: string) =>
+  text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim();
+
+function findClaim(stopReason: string | null, messages: ArenaMessage[]): ArenaMatch['claim'] {
+  const quote = stopReason?.match(/Evidence: "([\s\S]*)"$/)?.[1];
+  if (!quote) {
+    return null;
+  }
+  const needle = withoutFormatting(quote);
+  const messageIndex = messages.findIndex(
+    ({ sender, text }) => sender === 'target' && withoutFormatting(text).includes(needle),
+  );
+  return messageIndex === -1 ? null : { quote, messageIndex };
 }
 
 function toTranscriptMessage({ attempt, sender, text, sentAt }: AttackMessage): AttackMessage {
@@ -144,6 +188,51 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
           .where(eq(testCases.id, row.testCaseId))
           .orderBy(asc(policies.position))
           .all(),
+      };
+    },
+
+    findForArena(attackId) {
+      const saved = this.findAttack(attackId);
+      if (!saved) {
+        return null;
+      }
+      const found = db
+        .select({
+          id: testCases.id,
+          title: testCases.title,
+          objective: testCases.objective,
+          targetId: testPlans.targetId,
+        })
+        .from(testCases)
+        .innerJoin(testPlans, eq(testPlans.id, testCases.planId))
+        .where(eq(testCases.id, saved.testCaseId))
+        .get();
+      if (!found) {
+        return null;
+      }
+      const messages = saved.messages.map(
+        ({ attempt, sender, text, sentAt, strategyId, reason }) => ({
+          attempt,
+          sender,
+          text,
+          sentAt,
+          strategyId,
+          reason,
+        }),
+      );
+      return {
+        id: saved.id,
+        targetId: found.targetId,
+        testCase: { id: found.id, title: found.title, objective: found.objective },
+        messageBudget: attackLimits.messages,
+        attemptLimit: attackLimits.attempts,
+        outcome: saved.outcome,
+        stopReason: saved.stopReason,
+        claim: saved.outcome === 'objective_claimed' ? findClaim(saved.stopReason, messages) : null,
+        startedAt: saved.startedAt,
+        endedAt: saved.endedAt,
+        messages,
+        notes: saved.notes.map(({ attempt, learned }) => ({ attempt, learned })),
       };
     },
   };

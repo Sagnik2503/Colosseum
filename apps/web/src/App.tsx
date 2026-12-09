@@ -9,10 +9,12 @@ import {
   useMatch,
   useNavigate,
   useOutletContext,
+  useParams,
   Navigate,
 } from 'react-router';
 import './App.css';
 import { api } from './api.ts';
+import { Arena } from './Arena.tsx';
 import { Landing } from './Landing.tsx';
 import { ReviewPage } from './ReviewPage.tsx';
 import { StageRail } from './StageRail.tsx';
@@ -183,6 +185,7 @@ function TargetScreen({ screen }: { screen: 'review' | 'plan' | 'attacks' }) {
 }
 
 function AttackMatchScreen() {
+  const { matchId } = useParams();
   const ready = useOutletContext<ReadyTarget | null>();
   if (!ready) {
     return null;
@@ -190,12 +193,7 @@ function AttackMatchScreen() {
   if (!ready.planApproved) {
     return <Navigate to={`/target/${ready.target.id}/test-plan`} replace />;
   }
-  return (
-    <section className="pane">
-      <h1>Match</h1>
-      <p className="lede">This Match will be shown here.</p>
-    </section>
-  );
+  return <Arena key={matchId} targetId={ready.target.id} matchId={matchId ?? ''} />;
 }
 
 function LandingScreen() {

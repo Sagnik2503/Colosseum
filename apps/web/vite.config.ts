@@ -9,6 +9,7 @@ export default defineConfig({
     proxy: {
       '/targets': apiUrl,
       '/attack-strategies': apiUrl,
+      '/attacks': apiUrl,
     },
   },
 });
