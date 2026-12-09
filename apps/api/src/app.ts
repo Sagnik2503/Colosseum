@@ -9,12 +9,14 @@ import { TargetSchema } from 'contracts';
 import type { AttackStore, PlanStore, TargetStore } from 'db';
 import type { Enricher } from './enricher.ts';
 import type { Planner } from './planner.ts';
+import type { TargetChecker } from './target-checker.ts';
 import { createTestPlanRouter } from './test-plans.ts';
 
 export function createApp(
   stores: { targetStore: TargetStore; planStore: PlanStore; attackStore: AttackStore },
   enricher: Enricher,
   planner: Planner,
+  targetChecker: TargetChecker,
 ): Express {
   const store = stores.targetStore;
   const app = express();
@@ -59,6 +61,23 @@ export function createApp(
           path: issue.path.join('.'),
           message: issue.message,
         })),
+      });
+    }
+
+    let check;
+    try {
+      check = await targetChecker.check(result.data.endpoint);
+    } catch {
+      return res.status(502).json({
+        error:
+          'The connection check could not run because the agents service is unreachable. Check that it is running, then try again. Nothing was saved.',
+        code: 'agents_service_unreachable',
+      });
+    }
+    if (!check.ok) {
+      return res.status(422).json({
+        error: `The Endpoint failed the connection check: ${check.reason}. Nothing was saved.`,
+        code: 'endpoint_check_failed',
       });
     }
 
