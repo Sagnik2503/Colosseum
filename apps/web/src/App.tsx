@@ -136,10 +136,29 @@ function NotFound({ message, heading = 'Nothing here' }: { message: string; head
 
 type ReadyTarget = Extract<TargetState, { status: 'ready' }>;
 
-function TargetScreen({ screen }: { screen: 'review' | 'plan' | 'attacks' }) {
-  const ready = useOutletContext<ReadyTarget | null>();
+function ReviewScreen({ target }: { target: TargetView }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const [note] = useState(
+    () => (location.state as { enrichmentNote?: string } | null)?.enrichmentNote ?? null,
+  );
+
+  useEffect(() => {
+    navigate(location.pathname, { replace: true, state: null });
+  }, [navigate, location.pathname]);
+
+  return (
+    <ReviewPage
+      target={target}
+      enrichmentNote={note}
+      onReset={() => navigate('/target/new')}
+      onContinue={() => navigate(`/target/${target.id}/test-plan`)}
+    />
+  );
+}
+
+function TargetScreen({ screen }: { screen: 'review' | 'plan' | 'attacks' }) {
+  const ready = useOutletContext<ReadyTarget | null>();
 
   if (!ready) {
     return null;
@@ -147,15 +166,7 @@ function TargetScreen({ screen }: { screen: 'review' | 'plan' | 'attacks' }) {
   const { target } = ready;
 
   if (screen === 'review') {
-    const note = (location.state as { enrichmentNote?: string } | null)?.enrichmentNote ?? null;
-    return (
-      <ReviewPage
-        target={target}
-        enrichmentNote={note}
-        onReset={() => navigate('/target/new')}
-        onContinue={() => navigate(`/target/${target.id}/test-plan`)}
-      />
-    );
+    return <ReviewScreen target={target} />;
   }
   if (screen === 'plan') {
     return <TestPlan key={target.id} target={target} />;
