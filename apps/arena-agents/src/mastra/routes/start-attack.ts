@@ -1,8 +1,9 @@
 import { registerApiRoute } from '@mastra/core/server';
 import { TestCaseSchema } from 'contracts';
-import { createDatabase } from 'db';
+import { createDatabase, type DatabaseHandle } from 'db';
 import { z } from 'zod';
 import { createAttackStarter, type AttackStarter } from '../../attacker/start-attack';
+import { describeError } from '../../attacker/describe-error';
 import { parseJsonBody } from './request-body';
 
 const StartAttackRequestSchema = z.object({
@@ -28,13 +29,26 @@ export async function handleStartAttack(
   }
 }
 
+let liveDatabase: DatabaseHandle | null = null;
 let liveStarter: AttackStarter | null = null;
 
+function sharedDatabase(): DatabaseHandle {
+  liveDatabase ??= createDatabase({ path: process.env.DATABASE_PATH });
+  return liveDatabase;
+}
+
 function sharedDatabaseStarter(): AttackStarter {
-  liveStarter ??= createAttackStarter({
-    recorder: createDatabase({ path: process.env.DATABASE_PATH }).attackStore,
-  });
+  liveStarter ??= createAttackStarter({ recorder: sharedDatabase().attackStore });
   return liveStarter;
+}
+
+export function interruptUnfinishedMatches(): number {
+  try {
+    return sharedDatabase().attackStore.interruptUnfinished();
+  } catch (error) {
+    console.error(`Could not interrupt unfinished Matches: ${describeError(error)}`);
+    return 0;
+  }
 }
 
 export const startAttackRoute = registerApiRoute('/attacks/start', {

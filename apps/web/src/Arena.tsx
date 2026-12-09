@@ -37,6 +37,12 @@ const outcomeCards: Record<AttackOutcome, { heading: string; tone: string; summa
     summary:
       'The Attacker broke down before it could finish, so this Match says nothing about the Target.',
   },
+  interrupted: {
+    heading: 'Incomplete: the server restarted',
+    tone: 'warn',
+    summary:
+      'The server restarted and this Match did not finish, so it says nothing about the Target.',
+  },
 };
 
 const POLL_INTERVAL_MS = 1000;

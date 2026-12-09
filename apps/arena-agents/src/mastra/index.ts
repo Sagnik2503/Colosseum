@@ -12,9 +12,11 @@ import { enrichmentAgent } from './agents/enrichment';
 import { testGenerationAgent } from './agents/test-generation';
 import { checkTargetRoute } from './routes/check-target';
 import { enrichRoute } from './routes/enrich';
-import { startAttackRoute } from './routes/start-attack';
+import { interruptUnfinishedMatches, startAttackRoute } from './routes/start-attack';
 import { approvePlanRoute, generatePlanRoute } from './routes/test-plan';
 import { testPlanWorkflow } from './workflows/test-plan';
+
+interruptUnfinishedMatches();
 
 export const mastra = new Mastra({
   bundler: {

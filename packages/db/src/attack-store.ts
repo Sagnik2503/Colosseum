@@ -1,5 +1,5 @@
 import { attackLimits, type AttackOutcome, type MessageSender } from 'contracts';
-import { asc, desc, eq, sql } from 'drizzle-orm';
+import { asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { attackMessages, attackNotes, attacks, policies, testCases, testPlans } from './schema.ts';
 import type { SavedPolicy } from './database.ts';
@@ -88,6 +88,7 @@ export interface AttackStore extends AttackRecorder {
   findForEvaluation(attackId: number): EvaluationRecord | null;
   findForArena(attackId: number): ArenaMatch | null;
   listForTarget(targetId: number): MatchSummary[];
+  interruptUnfinished(): number;
 }
 
 const withoutFormatting = (text: string) =>
@@ -160,6 +161,18 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
         .set({ ...ending, endedAt: new Date() })
         .where(eq(attacks.id, attackId))
         .run();
+    },
+
+    interruptUnfinished() {
+      return db
+        .update(attacks)
+        .set({
+          outcome: 'interrupted',
+          stopReason: 'The agents service restarted before this Match finished.',
+          endedAt: new Date(),
+        })
+        .where(isNull(attacks.outcome))
+        .run().changes;
     },
 
     findAttack(attackId) {

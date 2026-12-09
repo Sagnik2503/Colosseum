@@ -86,6 +86,10 @@ _Avoid_: log, conversation, chat
 A single Attack as presented in the Arena: one Attacker against one Target.
 _Avoid_: round, fight, battle, session
 
+**Interrupted**:
+The outcome of an Attack that was still running when the agents service restarted. It is finished when the service starts, keeps every saved message, and says nothing about the Target.
+_Avoid_: crashed, lost, aborted
+
 **Arena**:
 The live view where a Match unfolds in real time.
 _Avoid_: dashboard, monitor, viewer
