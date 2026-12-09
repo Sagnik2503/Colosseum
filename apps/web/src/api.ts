@@ -58,6 +58,8 @@ export interface SavedTargetResponse {
 export const api = {
   getMatch: (matchId: string) =>
     request<{ match: ArenaMatch }>('GET', `/attacks/${encodeURIComponent(matchId)}`),
+  stopMatch: (matchId: number) =>
+    request<{ stopRequested: true }>('POST', `/attacks/${matchId}/stop`),
   startMatch: (targetId: number, testCaseId: number) =>
     request<{ attackId: number }>('POST', `/targets/${targetId}/matches`, { testCaseId }),
   listMatches: (targetId: number) =>

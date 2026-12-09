@@ -122,6 +122,23 @@ export function createApp(
     return res.json({ match });
   });
 
+  app.post('/attacks/:attackId/stop', (req: Request, res: Response) => {
+    const attackId = Number(req.params.attackId);
+    const result = Number.isInteger(attackId)
+      ? stores.attackStore.requestStop(attackId)
+      : 'not_found';
+    if (result === 'not_found') {
+      return res.status(404).json({ error: 'Match not found' });
+    }
+    if (result === 'already_ended') {
+      return res.status(409).json({
+        error: 'This Match has already finished, so there is nothing to stop.',
+        code: 'match_finished',
+      });
+    }
+    return res.status(202).json({ stopRequested: true });
+  });
+
   app.post('/targets/:targetId/matches', async (req: Request, res: Response) => {
     const targetId = Number(req.params.targetId);
     const target = store.listTargets().find((entry) => entry.id === targetId);

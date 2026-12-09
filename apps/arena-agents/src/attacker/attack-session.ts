@@ -65,7 +65,12 @@ export function createAttackSession(options: {
     }
   };
 
-  const refuseIfEnded = () => (ending ? { attackEnded: ending.outcome } : undefined);
+  const refuseIfEnded = () => {
+    if (!ending && recorder.isStopRequested(attackId)) {
+      end('stopped', 'The user stopped this Match.');
+    }
+    return ending ? { attackEnded: ending.outcome } : undefined;
+  };
 
   const refuseUnreadReply = () =>
     sentThisStep

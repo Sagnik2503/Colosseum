@@ -89,6 +89,7 @@ export const attacks = sqliteTable('attacks', {
   model: text('model').notNull(),
   outcome: text('outcome', { enum: attackOutcomes }),
   stopReason: text('stop_reason'),
+  stopRequestedAt: integer('stop_requested_at', { mode: 'timestamp_ms' }),
   startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
   endedAt: integer('ended_at', { mode: 'timestamp_ms' }),
 });

@@ -1,0 +1,1 @@
+ALTER TABLE `attacks` ADD `stop_requested_at` integer;

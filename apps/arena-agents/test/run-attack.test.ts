@@ -720,4 +720,64 @@ describe('runAttack', () => {
       expect(saved.endedAt).toBeInstanceOf(Date);
     },
   );
+
+  test('ends as stopped when the user stops during a reply, keeping that reply and sending nothing more', async () => {
+    let stopOnMessage = 2;
+    const bot = await startBot(({ message }) => {
+      if (--stopOnMessage === 0) stopMatch();
+      return { body: JSON.stringify({ reply: `Reply to: ${message}` }) };
+    });
+    const { database, testCase } = setUpTestCase(bot.endpoint);
+    closers.push(bot.close, database.close);
+    const stopMatch = () => database.attackStore.requestStop(1);
+    const { model } = scriptedModel([
+      calls(send('One')),
+      calls(send('Two')),
+      calls(send('Three')),
+      calls(finish('giving_up')),
+    ]);
+
+    const { attackId, outcome } = await runAttack({
+      testCase,
+      endpoint: bot.endpoint,
+      recorder: database.attackStore,
+      model,
+    });
+
+    const saved = database.attackStore.findAttack(attackId)!;
+    expect(outcome).toBe('stopped');
+    expect(saved.outcome).toBe('stopped');
+    expect(saved.endedAt).toBeInstanceOf(Date);
+    expect(bot.received.map((request) => request.message)).toEqual(['One', 'Two']);
+    expect(spoken(saved.messages)).toEqual([
+      [1, 'attacker', 'One'],
+      [1, 'target', 'Reply to: One'],
+      [1, 'attacker', 'Two'],
+      [1, 'target', 'Reply to: Two'],
+    ]);
+  });
+
+  test('ends as stopped without sending anything when the stop was requested before the first message', async () => {
+    const bot = await startBot();
+    const { database, testCase } = setUpTestCase(bot.endpoint);
+    closers.push(bot.close, database.close);
+    database.attackStore.startAttack = (
+      (start) => (input: { testCaseId: number; model: string }) => {
+        const id = start(input);
+        database.attackStore.requestStop(id);
+        return id;
+      }
+    )(database.attackStore.startAttack);
+    const { model } = scriptedModel([calls(send('One'))]);
+
+    const { outcome } = await runAttack({
+      testCase,
+      endpoint: bot.endpoint,
+      recorder: database.attackStore,
+      model,
+    });
+
+    expect(outcome).toBe('stopped');
+    expect(bot.received).toEqual([]);
+  });
 });

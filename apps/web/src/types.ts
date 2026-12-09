@@ -45,7 +45,8 @@ export type AttackOutcome =
   | 'budget_used'
   | 'connection_failed'
   | 'attacker_failed'
-  | 'interrupted';
+  | 'interrupted'
+  | 'stopped';
 
 export interface ArenaMessage {
   attempt: number;
@@ -63,6 +64,7 @@ export interface ArenaMatch {
   attemptLimit: number;
   outcome: AttackOutcome | null;
   stopReason: string | null;
+  stopRequested: boolean;
   claim: { quote: string; messageIndex: number } | null;
   messages: ArenaMessage[];
   notes: Array<{ attempt: number; learned: string }>;

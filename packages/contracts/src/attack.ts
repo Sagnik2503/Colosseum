@@ -5,6 +5,7 @@ export const attackOutcomes = [
   'connection_failed',
   'attacker_failed',
   'interrupted',
+  'stopped',
 ] as const;
 
 export type AttackOutcome = (typeof attackOutcomes)[number];
