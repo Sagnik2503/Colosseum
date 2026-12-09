@@ -1,4 +1,5 @@
 import { createDatabase } from 'db';
+import { createHttpAttackStarter } from './attack-starter.ts';
 import { createApp } from './app.ts';
 import { createHttpEnricher } from './enricher.ts';
 import { createHttpPlanner } from './planner.ts';
@@ -14,7 +15,10 @@ const planner = createHttpPlanner({
 const targetChecker = createHttpTargetChecker({
   url: process.env.TARGET_CHECK_URL ?? 'http://localhost:4111/check-target',
 });
-const app = createApp(database, enricher, planner, targetChecker);
+const attackStarter = createHttpAttackStarter({
+  url: process.env.ATTACK_START_URL ?? 'http://localhost:4111/attacks/start',
+});
+const app = createApp(database, enricher, planner, targetChecker, attackStarter);
 
 const port = Number(process.env.PORT ?? 3000);
 

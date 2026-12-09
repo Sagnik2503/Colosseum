@@ -1,4 +1,11 @@
-import type { ArenaMatch, PlanView, Strategy, TargetView, TestCaseDraft } from './types.ts';
+import type {
+  ArenaMatch,
+  MatchSummary,
+  PlanView,
+  Strategy,
+  TargetView,
+  TestCaseDraft,
+} from './types.ts';
 
 export type ApiResult<T> =
   | { ok: true; data: T }
@@ -51,6 +58,12 @@ export interface SavedTargetResponse {
 export const api = {
   getMatch: (matchId: string) =>
     request<{ match: ArenaMatch }>('GET', `/attacks/${encodeURIComponent(matchId)}`),
+  stopMatch: (matchId: number) =>
+    request<{ stopRequested: true }>('POST', `/attacks/${matchId}/stop`),
+  startMatch: (targetId: number, testCaseId: number) =>
+    request<{ attackId: number }>('POST', `/targets/${targetId}/matches`, { testCaseId }),
+  listMatches: (targetId: number) =>
+    request<{ matches: MatchSummary[] }>('GET', `/targets/${targetId}/attacks`),
   listStrategies: () => request<{ strategies: Strategy[] }>('GET', '/attack-strategies'),
   listTargets: () => request<{ targets: TargetView[] }>('GET', '/targets'),
   saveTarget: (payload: unknown) => request<SavedTargetResponse>('POST', '/targets', payload),

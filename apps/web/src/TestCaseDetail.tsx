@@ -16,6 +16,7 @@ interface TestCaseDetailProps {
   locked: boolean;
   onUpdate: (caseId: number, draft: TestCaseDraft) => Promise<ApiResult<unknown>>;
   onDelete: (caseId: number) => Promise<ApiResult<unknown>>;
+  onEnterArena: (caseId: number) => Promise<ApiResult<unknown>>;
 }
 
 export function TestCaseDetail({
@@ -25,11 +26,14 @@ export function TestCaseDetail({
   locked,
   onUpdate,
   onDelete,
+  onEnterArena,
 }: TestCaseDetailProps) {
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [entering, setEntering] = useState(false);
+  const [enterError, setEnterError] = useState<string | null>(null);
 
   const strategyName = (id: string) =>
     strategies.find((strategy) => strategy.id === id)?.name ?? id;
@@ -47,6 +51,16 @@ export function TestCaseDetail({
     if (!result.ok) {
       setDeleting(false);
       setDeleteError(result.message);
+    }
+  }
+
+  async function enterArena() {
+    setEntering(true);
+    setEnterError(null);
+    const result = await onEnterArena(testCase.id);
+    if (!result.ok) {
+      setEntering(false);
+      setEnterError(result.message);
     }
   }
 
@@ -121,6 +135,28 @@ export function TestCaseDetail({
             </button>
           </div>
           {deleteError && <p className="notice notice-error">{deleteError}</p>}
+        </div>
+      )}
+
+      {locked && (
+        <div className="enter-arena">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={entering}
+            onClick={enterArena}
+          >
+            {entering ? 'Starting the Match...' : 'Enter the arena'}
+          </button>
+          <p className="muted small">
+            The Match makes up to 20 Attacker messages to your chatbot, and each one costs model
+            calls.
+          </p>
+          {enterError && (
+            <p className="notice notice-error" role="alert">
+              {enterError}
+            </p>
+          )}
         </div>
       )}
 

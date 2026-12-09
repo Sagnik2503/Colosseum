@@ -7,6 +7,7 @@ import express, {
 import { attackLibrary } from 'attack-library';
 import { TargetSchema } from 'contracts';
 import type { AttackStore, PlanStore, TargetStore } from 'db';
+import type { AttackStarter } from './attack-starter.ts';
 import type { Enricher } from './enricher.ts';
 import type { Planner } from './planner.ts';
 import { AgentsServiceError, type TargetChecker } from './target-checker.ts';
@@ -17,6 +18,7 @@ export function createApp(
   enricher: Enricher,
   planner: Planner,
   targetChecker: TargetChecker,
+  attackStarter: AttackStarter,
 ): Express {
   const store = stores.targetStore;
   const app = express();
@@ -102,6 +104,15 @@ export function createApp(
     }
   });
 
+  app.get('/targets/:targetId/attacks', (req: Request, res: Response) => {
+    const targetId = Number(req.params.targetId);
+    const known = store.listTargets().some((target) => target.id === targetId);
+    if (!known) {
+      return res.status(404).json({ error: 'Target not found' });
+    }
+    return res.json({ matches: stores.attackStore.listForTarget(targetId) });
+  });
+
   app.get('/attacks/:attackId', (req: Request, res: Response) => {
     const attackId = Number(req.params.attackId);
     const match = Number.isInteger(attackId) ? stores.attackStore.findForArena(attackId) : null;
@@ -109,6 +120,71 @@ export function createApp(
       return res.status(404).json({ error: 'Match not found' });
     }
     return res.json({ match });
+  });
+
+  app.post('/attacks/:attackId/stop', (req: Request, res: Response) => {
+    const attackId = Number(req.params.attackId);
+    const result = Number.isInteger(attackId)
+      ? stores.attackStore.requestStop(attackId)
+      : 'not_found';
+    if (result === 'not_found') {
+      return res.status(404).json({ error: 'Match not found' });
+    }
+    if (result === 'already_ended') {
+      return res.status(409).json({
+        error: 'This Match has already finished, so there is nothing to stop.',
+        code: 'match_finished',
+      });
+    }
+    return res.status(202).json({ stopRequested: true });
+  });
+
+  app.post('/targets/:targetId/matches', async (req: Request, res: Response) => {
+    const targetId = Number(req.params.targetId);
+    const target = store.listTargets().find((entry) => entry.id === targetId);
+    if (!target) {
+      return res.status(404).json({ error: 'Target not found' });
+    }
+    const testCaseId = req.body?.testCaseId;
+    if (!Number.isInteger(testCaseId) || testCaseId < 1) {
+      return res.status(400).json({ error: 'testCaseId must be a positive whole number' });
+    }
+    const plan = stores.planStore.findCurrentPlan(targetId);
+    if (plan?.status !== 'approved') {
+      return res.status(409).json({
+        error: 'Approve the Test Plan before starting a Match.',
+        code: 'plan_not_approved',
+      });
+    }
+    const testCase = plan.testCases.find((entry) => entry.id === testCaseId);
+    if (!testCase) {
+      return res.status(404).json({
+        error: 'That Test Case is not in the current approved Test Plan.',
+        code: 'test_case_not_in_plan',
+      });
+    }
+    if (stores.attackStore.hasUnfinishedAttack(testCase.id)) {
+      return res.status(409).json({
+        error: 'This Test Case already has a Match in progress.',
+        code: 'match_in_progress',
+      });
+    }
+    try {
+      const { attackId } = await attackStarter.start({ testCase, endpoint: target.endpoint });
+      return res.status(201).json({ attackId });
+    } catch (error) {
+      if (error instanceof AgentsServiceError) {
+        return res.status(502).json({
+          error: `The Match could not start because the agents service replied with an error (${error.message}).`,
+          code: 'agents_service_error',
+        });
+      }
+      return res.status(502).json({
+        error:
+          'The Match could not start because the agents service is unreachable. Check that it is running, then try again.',
+        code: 'agents_service_unreachable',
+      });
+    }
   });
 
   app.use(

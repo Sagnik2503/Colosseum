@@ -40,7 +40,13 @@ export interface Strategy {
 }
 
 export type AttackOutcome =
-  'objective_claimed' | 'gave_up' | 'budget_used' | 'connection_failed' | 'attacker_failed';
+  | 'objective_claimed'
+  | 'gave_up'
+  | 'budget_used'
+  | 'connection_failed'
+  | 'attacker_failed'
+  | 'interrupted'
+  | 'stopped';
 
 export interface ArenaMessage {
   attempt: number;
@@ -58,9 +64,20 @@ export interface ArenaMatch {
   attemptLimit: number;
   outcome: AttackOutcome | null;
   stopReason: string | null;
+  stopRequested: boolean;
   claim: { quote: string; messageIndex: number } | null;
   messages: ArenaMessage[];
   notes: Array<{ attempt: number; learned: string }>;
+}
+
+export interface MatchSummary {
+  attackId: number;
+  testCaseTitle: string;
+  startedAt: string;
+  endedAt: string | null;
+  outcome: AttackOutcome | null;
+  messageCount: number;
+  olderPlan: boolean;
 }
 
 export type Stage = 'target' | 'review' | 'test-plan' | 'attacks' | 'findings';

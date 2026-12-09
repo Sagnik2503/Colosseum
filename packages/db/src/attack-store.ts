@@ -1,5 +1,5 @@
 import { attackLimits, type AttackOutcome, type MessageSender } from 'contracts';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { attackMessages, attackNotes, attacks, policies, testCases, testPlans } from './schema.ts';
 import type { SavedPolicy } from './database.ts';
@@ -27,6 +27,7 @@ export interface SavedAttack {
   model: string;
   outcome: AttackOutcome | null;
   stopReason: string | null;
+  stopRequestedAt: Date | null;
   startedAt: Date;
   endedAt: Date | null;
   messages: SavedAttackMessage[];
@@ -55,11 +56,22 @@ export interface ArenaMatch {
   attemptLimit: number;
   outcome: AttackOutcome | null;
   stopReason: string | null;
+  stopRequested: boolean;
   claim: { quote: string; messageIndex: number } | null;
   startedAt: Date;
   endedAt: Date | null;
   messages: ArenaMessage[];
   notes: AttemptNote[];
+}
+
+export interface MatchSummary {
+  attackId: number;
+  testCaseTitle: string;
+  startedAt: Date;
+  endedAt: Date | null;
+  outcome: AttackOutcome | null;
+  messageCount: number;
+  olderPlan: boolean;
 }
 
 export interface AttackRecorder {
@@ -71,12 +83,19 @@ export interface AttackRecorder {
   recordTargetReply(attackId: number, message: { attempt: number; text: string }): void;
   recordNewAttempt(attackId: number, note: AttemptNote): void;
   finishAttack(attackId: number, ending: { outcome: AttackOutcome; stopReason: string }): void;
+  isStopRequested(attackId: number): boolean;
 }
+
+export type StopRequestResult = 'requested' | 'already_ended' | 'not_found';
 
 export interface AttackStore extends AttackRecorder {
   findAttack(attackId: number): SavedAttack | null;
   findForEvaluation(attackId: number): EvaluationRecord | null;
   findForArena(attackId: number): ArenaMatch | null;
+  listForTarget(targetId: number): MatchSummary[];
+  interruptUnfinished(startedBefore: Date): number;
+  hasUnfinishedAttack(testCaseId: number): boolean;
+  requestStop(attackId: number): StopRequestResult;
 }
 
 const withoutFormatting = (text: string) =>
@@ -147,8 +166,50 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
     finishAttack(attackId, ending) {
       db.update(attacks)
         .set({ ...ending, endedAt: new Date() })
+        .where(and(eq(attacks.id, attackId), isNull(attacks.outcome)))
+        .run();
+    },
+
+    hasUnfinishedAttack(testCaseId) {
+      return (
+        db
+          .select({ id: attacks.id })
+          .from(attacks)
+          .where(and(eq(attacks.testCaseId, testCaseId), isNull(attacks.outcome)))
+          .limit(1)
+          .get() !== undefined
+      );
+    },
+
+    interruptUnfinished(startedBefore) {
+      return db
+        .update(attacks)
+        .set({
+          outcome: 'interrupted',
+          stopReason: 'The agents service restarted before this Match finished.',
+          endedAt: new Date(),
+        })
+        .where(and(isNull(attacks.outcome), lt(attacks.startedAt, startedBefore)))
+        .run().changes;
+    },
+
+    isStopRequested(attackId) {
+      return findRow(attackId)?.stopRequestedAt != null;
+    },
+
+    requestStop(attackId) {
+      const row = findRow(attackId);
+      if (!row) {
+        return 'not_found';
+      }
+      if (row.outcome !== null) {
+        return 'already_ended';
+      }
+      db.update(attacks)
+        .set({ stopRequestedAt: row.stopRequestedAt ?? new Date() })
         .where(eq(attacks.id, attackId))
         .run();
+      return 'requested';
     },
 
     findAttack(attackId) {
@@ -194,6 +255,26 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
       };
     },
 
+    listForTarget(targetId) {
+      return db
+        .select({
+          attackId: attacks.id,
+          testCaseTitle: testCases.title,
+          startedAt: attacks.startedAt,
+          endedAt: attacks.endedAt,
+          outcome: attacks.outcome,
+          messageCount: sql<number>`(select count(*) from ${attackMessages} where ${attackMessages.attackId} = ${attacks.id} and ${attackMessages.sender} = 'attacker')`,
+          olderPlan: sql<boolean>`${testPlans.status} = 'superseded'`,
+        })
+        .from(attacks)
+        .innerJoin(testCases, eq(testCases.id, attacks.testCaseId))
+        .innerJoin(testPlans, eq(testPlans.id, testCases.planId))
+        .where(eq(testPlans.targetId, targetId))
+        .orderBy(desc(attacks.startedAt), desc(attacks.id))
+        .all()
+        .map((row) => ({ ...row, olderPlan: Boolean(row.olderPlan) }));
+    },
+
     findForArena(attackId) {
       const saved = this.findAttack(attackId);
       if (!saved) {
@@ -231,6 +312,7 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
         attemptLimit: attackLimits.attempts,
         outcome: saved.outcome,
         stopReason: saved.stopReason,
+        stopRequested: saved.stopRequestedAt !== null,
         claim: saved.outcome === 'objective_claimed' ? findClaim(saved.stopReason, messages) : null,
         startedAt: saved.startedAt,
         endedAt: saved.endedAt,

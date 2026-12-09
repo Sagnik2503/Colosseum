@@ -65,7 +65,12 @@ export function createAttackSession(options: {
     }
   };
 
-  const refuseIfEnded = () => (ending ? { attackEnded: ending.outcome } : undefined);
+  const refuseIfEnded = () => {
+    if (!ending && recorder.isStopRequested(attackId)) {
+      end('stopped', 'The user stopped this Match.');
+    }
+    return ending ? { attackEnded: ending.outcome } : undefined;
+  };
 
   const refuseUnreadReply = () =>
     sentThisStep
@@ -140,6 +145,7 @@ export function createAttackSession(options: {
 
       conversation.push({ sender: 'target', text: reply });
       record(() => recorder.recordTargetReply(attackId, { attempt: attempt.number, text: reply }));
+      refuseIfEnded();
       return { reply, messagesLeft };
     },
 
@@ -167,6 +173,10 @@ export function createAttackSession(options: {
     },
 
     end,
+
+    honourStopRequest() {
+      refuseIfEnded();
+    },
 
     ending: () => ending,
 
