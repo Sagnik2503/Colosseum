@@ -16,6 +16,7 @@ export type {
   AttackStore,
   AttemptNote,
   EvaluationRecord,
+  MatchSummary,
   SavedAttack,
   SavedAttackMessage,
 } from './attack-store.ts';

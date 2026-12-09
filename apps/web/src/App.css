@@ -1371,3 +1371,56 @@ h2 {
   font-weight: 600;
   font-size: 0.8125rem;
 }
+
+.match-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.match-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 14px 18px;
+  color: var(--sand);
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.match-row:hover {
+  border-color: var(--brass);
+}
+
+.match-title {
+  font-weight: 600;
+}
+
+.match-tag {
+  margin-left: 10px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sand-dim);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.match-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: 14px;
+  color: var(--sand-dim);
+}
+
+.match-live {
+  color: var(--brass);
+  font-weight: 600;
+}
