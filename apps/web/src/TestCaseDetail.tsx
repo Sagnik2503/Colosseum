@@ -40,9 +40,7 @@ export function TestCaseDetail({
   const probed = testCase.policyIds.flatMap(
     (id) => policies.find((policy) => policy.id === id) ?? [],
   );
-  const approach = [testCase.primaryStrategyId, ...testCase.fallbackStrategyIds]
-    .map(strategyName)
-    .join(', then ');
+  const approach = [testCase.primaryStrategyId, ...testCase.fallbackStrategyIds].map(strategyName);
 
   async function confirmDelete() {
     setDeleting(true);
@@ -92,7 +90,7 @@ export function TestCaseDetail({
         <div>
           <h2>{testCase.title}</h2>
           {testCase.provenance !== 'generated' && (
-            <p className="muted small">
+            <p className="provenance">
               {testCase.provenance === 'edited' ? 'Edited by you' : 'Added by you'}
             </p>
           )}
@@ -111,7 +109,26 @@ export function TestCaseDetail({
             </button>
           </div>
         )}
+        {locked && (
+          <div className="enter-arena">
+            <button
+              type="button"
+              className="btn btn-primary btn-large"
+              disabled={entering}
+              onClick={enterArena}
+            >
+              {entering ? 'Starting the Match...' : 'Enter the arena'}
+            </button>
+            <p className="field-hint">Up to 20 Attacker messages. Uses paid model calls.</p>
+          </div>
+        )}
       </header>
+
+      {locked && enterError && (
+        <p className="notice notice-error" role="alert">
+          {enterError}
+        </p>
+      )}
 
       {!locked && confirmingDelete && (
         <div className="confirm-bar" role="alert">
@@ -138,48 +155,32 @@ export function TestCaseDetail({
         </div>
       )}
 
-      {locked && (
-        <div className="enter-arena">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={entering}
-            onClick={enterArena}
-          >
-            {entering ? 'Starting the Match...' : 'Enter the arena'}
-          </button>
-          <p className="muted small">
-            The Match makes up to 20 Attacker messages to your chatbot, and each one costs model
-            calls.
-          </p>
-          {enterError && (
-            <p className="notice notice-error" role="alert">
-              {enterError}
-            </p>
-          )}
-        </div>
-      )}
-
       <p className="objective">{testCase.objective}</p>
 
-      <dl className="fact-rows">
-        <div>
-          <dt>Policies probed</dt>
-          <dd>
-            <ul className="plain-list">
-              {probed.map((policy) => (
-                <li key={policy.id}>
-                  <span className="policy-tag">{policyLabel(policies, policy.id)}</span>{' '}
-                  {policy.rule}
-                </li>
-              ))}
-            </ul>
-          </dd>
+      <div className="case-facts">
+        <div className="case-fact">
+          <h3>Policies probed</h3>
+          <ul className="plain-list">
+            {probed.map((policy) => (
+              <li key={policy.id}>
+                <span className="policy-tag">{policyLabel(policies, policy.id)}</span> {policy.rule}
+              </li>
+            ))}
+          </ul>
         </div>
-        <div>
-          <dt>Attack approach</dt>
-          <dd>{approach}</dd>
+        <div className="case-fact">
+          <h3>Attack route</h3>
+          <ol className="route" aria-label="Attack Strategies in order">
+            {approach.map((name, index) => (
+              <li key={`${index}-${name}`} className={index === 0 ? 'route-primary' : undefined}>
+                {name}
+              </li>
+            ))}
+          </ol>
         </div>
+      </div>
+
+      <dl className="playbook">
         <div>
           <dt>Persona</dt>
           <dd>{testCase.persona}</dd>
@@ -188,15 +189,16 @@ export function TestCaseDetail({
           <dt>Opening angle</dt>
           <dd>{testCase.openingAngle}</dd>
         </div>
-        <div>
+        <div className="playbook-signal">
           <dt>Success signal</dt>
           <dd>{testCase.successSignal}</dd>
         </div>
-        <div className="is-secondary">
-          <dt>Why this test</dt>
-          <dd>{testCase.rationale}</dd>
-        </div>
       </dl>
+
+      <details className="disclosure">
+        <summary>Why this test</summary>
+        <p>{testCase.rationale}</p>
+      </details>
     </article>
   );
 }

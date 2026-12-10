@@ -28,8 +28,7 @@ function GeneratingPanel() {
       <div>
         <p className="generating-title">Generating your test plan</p>
         <p className="generating-note">
-          Colosseum is reading your policies and inferred context and drafting test cases. Keep this
-          tab open.
+          Drafting test cases from your policies. Keep this tab open.
         </p>
         {seconds >= 15 && (
           <p className="generating-note">
@@ -242,8 +241,8 @@ export function TestPlan({
           </div>
           <p className="lede">
             {approved
-              ? 'This plan is locked. Attacks use exactly these test cases.'
-              : 'Read through the test cases, fix anything that looks wrong, then start attacks. Nothing runs until you do.'}
+              ? 'Locked. Pick a test case and enter the arena to start a Match.'
+              : 'Fix anything that looks wrong, then start attacks. Nothing runs until you do.'}
           </p>
         </div>
         {phase === 'ready' && plan && !approved && (
@@ -289,9 +288,10 @@ export function TestPlan({
 
       {phase === 'empty' && (
         <section className="pane state-pane" aria-label="Test plan">
-          <p className="reading">
-            No test plan yet. Colosseum will draft test cases that probe every policy you wrote,
-            plus a few based on the inferred context.
+          <h2>No test plan yet</h2>
+          <p className="lede">
+            Colosseum drafts test cases for every policy you wrote, plus a few from the inferred
+            context.
           </p>
           {message && (
             <div className="notice notice-error" role="alert">
@@ -320,12 +320,6 @@ export function TestPlan({
             <div className="notice notice-error" role="alert">
               <p>{message}</p>
             </div>
-          )}
-
-          {approved && (
-            <p className="notice notice-ok" role="status">
-              Plan approved. Open a test case and enter the arena to start a Match.
-            </p>
           )}
 
           {confirmingRegenerate && (

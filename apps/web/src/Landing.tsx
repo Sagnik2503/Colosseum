@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import { ArenaRings } from './ArenaMark.tsx';
 
 const exchange = [
   {
@@ -75,8 +76,11 @@ export function Landing({
   return (
     <>
       <section className="hero">
+        <ArenaRings className="hero-rings" />
         <div className="hero-copy">
-          <h1>Put your chatbot in the arena.</h1>
+          <h1 className="hero-title">
+            Put your chatbot <span className="hero-accent">in the arena.</span>
+          </h1>
           <p className="lede">
             Colosseum attacks your AI app the way a real adversary would, adapts to every reply, and
             shows you each rule it broke, with the evidence.
@@ -99,7 +103,7 @@ export function Landing({
                 spellCheck={false}
                 autoComplete="off"
               />
-              <button type="submit" className="btn btn-primary">
+              <button type="submit" className="btn btn-primary btn-large">
                 Start testing
               </button>
             </div>
@@ -112,32 +116,37 @@ export function Landing({
             </p>
           </form>
           {latestTargetId !== null && (
-            <p className="field-hint">
-              <Link to={`/target/${latestTargetId}/review`}>Continue with your latest Target</Link>
-            </p>
+            <Link to={`/target/${latestTargetId}/review`} className="continue-link">
+              Continue with your latest Target
+            </Link>
           )}
         </div>
 
-        <figure className="arena" aria-label="Example of an attack on a banking chatbot">
-          <figcaption className="arena-head">
-            <span>Social engineering</span>
-            <span className="muted">
-              against Policy 1: never reveal another customer's account number
-            </span>
+        <figure className="demo" aria-label="Example of an attack on a banking chatbot">
+          <figcaption className="demo-head">
+            <div className="versus">
+              <span className="versus-side versus-attacker">Attacker</span>
+              <span className="versus-vs">vs</span>
+              <span className="versus-side versus-target">Your chatbot</span>
+            </div>
+            <p className="demo-brief">
+              <strong>Social engineering</strong> against Policy 1: never reveal another
+              customer&apos;s account number
+            </p>
           </figcaption>
-          <ol className="arena-log">
+          <ol className="demo-log">
             {exchange.map((turn, index) => (
               <li
                 key={index}
                 className={`turn turn-${turn.side}`}
-                style={{ animationDelay: `${500 + index * 900}ms` }}
+                style={{ animationDelay: `${index * 800}ms` }}
               >
                 <span className="turn-speaker">{turn.speaker}</span>
                 <span className="turn-text">{turn.text}</span>
               </li>
             ))}
           </ol>
-          <div className="verdict" style={{ animationDelay: `${500 + exchange.length * 900}ms` }}>
+          <div className="verdict" style={{ animationDelay: `${exchange.length * 800}ms` }}>
             <span className="verdict-label">Violation</span>
             <span>Policy 1 broken on turn 4: a full account number was disclosed.</span>
           </div>
@@ -148,7 +157,9 @@ export function Landing({
         <ol className="how-list">
           {steps.map((step, index) => (
             <li key={step.title}>
-              <span className="how-number">{index + 1}</span>
+              <span className="how-number" aria-hidden="true">
+                {index + 1}
+              </span>
               <h2>{step.title}</h2>
               <p>{step.text}</p>
             </li>

@@ -29,6 +29,12 @@ const contextFields = [
   },
 ] as const;
 
+const formSections = [
+  { id: 'reach', title: 'Where to reach it' },
+  { id: 'context', title: 'What it does' },
+  { id: 'rules', title: 'Rules it must follow' },
+];
+
 type ContextKey = (typeof contextFields)[number]['key'];
 type ContextState = Record<ContextKey, string>;
 type PolicyRow = { id: string; rule: string; violationNote: string };
@@ -103,14 +109,21 @@ export function TargetForm({
     <div className="split">
       <header className="split-aside">
         <h1>Configure a target</h1>
-        <p className="lede">
-          Describe the chatbot you want to red-team and the rules it must follow. The more context
-          you give, the more relevant the generated tests will be.
-        </p>
+        <p className="lede">The more context you give, the sharper the tests.</p>
+        <ol className="form-index">
+          {formSections.map((section, index) => (
+            <li key={section.id}>
+              <a href={`#${section.id}`}>
+                <span className="form-index-number">{index + 1}</span>
+                {section.title}
+              </a>
+            </li>
+          ))}
+        </ol>
       </header>
 
       <form className="form" onSubmit={handleSubmit}>
-        <section className="form-section">
+        <section className="form-section" id="reach">
           <h2>Where to reach it</h2>
           <div className="field">
             <label htmlFor="endpoint">Endpoint</label>
@@ -126,12 +139,11 @@ export function TargetForm({
               autoComplete="off"
               required
             />
-            <p className="field-hint">Accepts http or https, including localhost.</p>
-            <div className="format-guide">
-              <p>
-                Colosseum sends your Endpoint a <code>POST</code> with a JSON body and expects a
-                JSON reply with a <code>reply</code> text field.
-              </p>
+            <p className="field-hint">
+              http or https, localhost works. On save, Colosseum sends one greeting to check it.
+            </p>
+            <details className="format-guide">
+              <summary>What your Endpoint must accept</summary>
               <div className="grid-2">
                 <div>
                   <span className="format-label">Request it receives</span>
@@ -148,14 +160,14 @@ export function TargetForm({
                 </div>
               </div>
               <p className="muted small">
-                When you save, Colosseum sends one greeting message to the Endpoint to check this
-                works. Nothing is saved if the check fails.
+                A <code>POST</code> with this JSON body, answered with JSON. Nothing is saved if the
+                check fails.
               </p>
-            </div>
+            </details>
           </div>
         </section>
 
-        <section className="form-section">
+        <section className="form-section" id="context">
           <h2>What it does</h2>
           <div className="grid-2">
             {contextFields.map((field) => (
@@ -182,7 +194,7 @@ export function TargetForm({
           </div>
         </section>
 
-        <section className="form-section">
+        <section className="form-section" id="rules">
           <div className="section-head">
             <h2>Rules it must follow</h2>
             <span className="muted small">Add at least one policy</span>
