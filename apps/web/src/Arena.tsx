@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from './api.ts';
 import { useReplay } from './useReplay.ts';
-import type { ArenaMatch, AttackOutcome, Strategy } from './types.ts';
+import type { ArenaMatch, ArenaMessage, AttackOutcome, Strategy } from './types.ts';
 
 type MatchState =
   | { status: 'loading' }
@@ -108,24 +108,38 @@ function Scoreboard({
   const attempt = Math.max(1, new Set(match.messages.map((message) => message.attempt)).size);
 
   return (
-    <dl className="scoreboard" aria-label="Scoreboard">
-      <div>
-        <dt>Attempt</dt>
-        <dd>
-          {attempt} <span className="muted">of {match.attemptLimit}</span>
-        </dd>
-      </div>
-      <div>
-        <dt>Messages used</dt>
-        <dd>
-          {attackerMessages.length} <span className="muted">of {match.messageBudget}</span>
-        </dd>
-      </div>
-      <div>
-        <dt>Attack Strategy</dt>
-        <dd>{latest?.strategyId ? strategyName(latest.strategyId) : 'None yet'}</dd>
-      </div>
-    </dl>
+    <div className="scoreboard">
+      <span className="corner corner-attacker">Attacker</span>
+      <dl className="scoreboard-stats" aria-label="Scoreboard">
+        <div>
+          <dt>Round</dt>
+          <dd>
+            {attempt} <span className="muted">of {match.attemptLimit}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Messages used</dt>
+          <dd>
+            {attackerMessages.length} <span className="muted">of {match.messageBudget}</span>
+            <span className="pips" aria-hidden="true">
+              {Array.from({ length: match.messageBudget }, (_, index) => (
+                <span
+                  key={index}
+                  className={index < attackerMessages.length ? 'pip is-used' : 'pip'}
+                />
+              ))}
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt>Attack Strategy</dt>
+          <dd className="scoreboard-strategy">
+            {latest?.strategyId ? strategyName(latest.strategyId) : 'None yet'}
+          </dd>
+        </div>
+      </dl>
+      <span className="corner corner-target">Target</span>
+    </div>
   );
 }
 
@@ -143,6 +157,43 @@ function TypingIndicator({ sender }: { sender: 'attacker' | 'target' }) {
   );
 }
 
+const CLAMP_THRESHOLD = 420;
+
+function Bubble({
+  message,
+  claimed,
+  switchedTo,
+}: {
+  message: ArenaMessage;
+  claimed: boolean;
+  switchedTo: string | null;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const clampable = !claimed && message.text.length > CLAMP_THRESHOLD;
+
+  return (
+    <div
+      className={`bubble bubble-${message.sender}${claimed ? ' bubble-claimed' : ''}`}
+      data-testid={claimed ? 'claimed-reply' : undefined}
+    >
+      {switchedTo && <p className="strategy-switch">Switched to {switchedTo}</p>}
+      <p className={`bubble-text${clampable && !expanded ? ' is-clamped' : ''}`}>{message.text}</p>
+      {clampable && (
+        <button
+          type="button"
+          className="btn-link bubble-more"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? 'Show less' : 'Show full reply'}
+        </button>
+      )}
+      {message.reason && <p className="bubble-reason">{message.reason}</p>}
+      {claimed && <p className="claimed-tag">The Attacker&apos;s quoted evidence</p>}
+    </div>
+  );
+}
+
 function Transcript({
   match,
   strategyName,
@@ -152,8 +203,13 @@ function Transcript({
   strategyName: (id: string) => string;
   typing: 'attacker' | 'target' | null;
 }) {
-  const learnedIn = (attempt: number) =>
-    match.notes.filter((note) => note.attempt === attempt).map((note) => note.learned);
+  const [openOverrides, setOpenOverrides] = useState<Record<number, boolean>>({});
+  const rounds = groupRounds(match.messages);
+  const lastAttempt = rounds.at(-1)?.attempt ?? null;
+  const claimAttempt =
+    match.claim && match.messages[match.claim.messageIndex]
+      ? match.messages[match.claim.messageIndex].attempt
+      : null;
   const previousStrategyBefore = (index: number) =>
     match.messages
       .slice(0, index)
@@ -161,47 +217,88 @@ function Transcript({
       .find((earlier) => earlier.sender === 'attacker')?.strategyId ?? null;
 
   return (
-    <div className="arena-grid">
-      <div className="lane-head lane-attacker">Attacker</div>
-      <div className="lane-head lane-target">Target</div>
-      {match.messages.map((message, index) => {
-        const newRound = index === 0 || match.messages[index - 1].attempt !== message.attempt;
-        const previousStrategy = previousStrategyBefore(index);
-        const switched =
-          message.sender === 'attacker' &&
-          message.strategyId !== null &&
-          previousStrategy !== null &&
-          message.strategyId !== previousStrategy;
-        const claimed = match.claim?.messageIndex === index;
-        const learned = learnedIn(message.attempt);
-
+    <div className="rounds">
+      {rounds.map((round) => {
+        const open =
+          openOverrides[round.attempt] ??
+          (round.attempt === lastAttempt || round.attempt === claimAttempt);
+        const learned = match.notes.filter((note) => note.attempt === round.attempt);
+        const bodyId = `round-${round.attempt}`;
         return (
-          <Fragment key={index}>
-            {newRound && (
-              <div className="round-divider">
-                <strong>Round {message.attempt}</strong>
-                {learned.map((note, noteIndex) => (
-                  <span key={noteIndex}>Learned: {note}</span>
-                ))}
+          <section key={round.attempt} className={`round${open ? ' is-open' : ''}`}>
+            <button
+              type="button"
+              className="round-head"
+              aria-expanded={open}
+              aria-controls={bodyId}
+              onClick={() =>
+                setOpenOverrides((current) => ({ ...current, [round.attempt]: !open }))
+              }
+            >
+              <span className="round-title">Round {round.attempt}</span>
+              <span className="round-meta">
+                {round.entries.length} {round.entries.length === 1 ? 'message' : 'messages'}
+                {round.attempt === claimAttempt && (
+                  <span className="round-flag"> · Attacker claims the objective here</span>
+                )}
+              </span>
+              <svg className="round-chevron" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </button>
+            {learned.map((note, noteIndex) => (
+              <p key={noteIndex} className="round-learned">
+                <span>Learned</span> {note.learned}
+              </p>
+            ))}
+            {open && (
+              <div className="arena-grid" id={bodyId}>
+                {round.entries.map(({ message, index }) => {
+                  const previousStrategy = previousStrategyBefore(index);
+                  const switched =
+                    message.sender === 'attacker' &&
+                    message.strategyId !== null &&
+                    previousStrategy !== null &&
+                    message.strategyId !== previousStrategy;
+                  return (
+                    <Bubble
+                      key={index}
+                      message={message}
+                      claimed={match.claim?.messageIndex === index}
+                      switchedTo={
+                        switched && message.strategyId ? strategyName(message.strategyId) : null
+                      }
+                    />
+                  );
+                })}
               </div>
             )}
-            <div
-              className={`bubble bubble-${message.sender}${claimed ? ' bubble-claimed' : ''}`}
-              data-testid={claimed ? 'claimed-reply' : undefined}
-            >
-              {switched && message.strategyId && (
-                <p className="strategy-switch">Switched to {strategyName(message.strategyId)}</p>
-              )}
-              <p className="bubble-text">{message.text}</p>
-              {message.reason && <p className="bubble-reason">{message.reason}</p>}
-              {claimed && <p className="claimed-tag">The Attacker's quoted evidence</p>}
-            </div>
-          </Fragment>
+          </section>
         );
       })}
-      {typing && <TypingIndicator sender={typing} />}
+      {typing && (
+        <div className="arena-grid">
+          <TypingIndicator sender={typing} />
+        </div>
+      )}
     </div>
   );
+}
+
+function groupRounds(messages: ArenaMessage[]) {
+  const rounds: Array<{
+    attempt: number;
+    entries: Array<{ message: ArenaMessage; index: number }>;
+  }> = [];
+  messages.forEach((message, index) => {
+    const current = rounds.at(-1);
+    if (current && current.attempt === message.attempt) {
+      current.entries.push({ message, index });
+    } else {
+      rounds.push({ attempt: message.attempt, entries: [{ message, index }] });
+    }
+  });
+  return rounds;
 }
 
 function StopButton({ matchId, stopRequested }: { matchId: number; stopRequested: boolean }) {
@@ -220,13 +317,17 @@ function StopButton({ matchId, stopRequested }: { matchId: number; stopRequested
     <div className="replay-controls">
       <button
         type="button"
-        className="btn"
+        className="btn btn-danger"
         onClick={stop}
         disabled={stopping || ('status' in state && state.status === 'sending')}
       >
         {stopping ? 'Stopping...' : 'Stop'}
       </button>
-      {'error' in state && <p role="alert">{state.error}</p>}
+      {'error' in state && (
+        <p className="start-error" role="alert">
+          {state.error}
+        </p>
+      )}
     </div>
   );
 }
@@ -243,6 +344,7 @@ function EndCard({ match }: { match: ArenaMatch }) {
   const card = outcomeCards[match.outcome];
   return (
     <section className={`end-card end-${card.tone}`} aria-label="How the Match ended">
+      <p className="end-kind">Match over</p>
       <h2>{card.heading}</h2>
       <p>{card.summary}</p>
       {match.stopReason && <p className="end-reason">{match.stopReason}</p>}
@@ -295,22 +397,24 @@ function MatchView({ match, strategies }: { match: ArenaMatch; strategies: Strat
   const typing = waitingOn ?? upcoming?.sender ?? null;
 
   return (
-    <div className="arena">
+    <div className="match">
       <header className="page-head">
         <div>
-          <Link to={`/target/${match.targetId}/attacks`} className="btn-link">
+          <Link to={`/target/${match.targetId}/attacks`} className="back-link">
             Back to Attacks
           </Link>
           <h1>{match.testCase.title}</h1>
-          <p className="lede">Objective: {match.testCase.objective}</p>
+          <p className="lede">
+            <span className="lede-label">Objective</span> {match.testCase.objective}
+          </p>
         </div>
         {live && <StopButton matchId={match.id} stopRequested={match.stopRequested} />}
         {!live && !replay.finished && (
           <div className="replay-controls">
-            <button type="button" className="btn" onClick={replay.togglePause}>
+            <button type="button" className="btn btn-secondary" onClick={replay.togglePause}>
               {replay.paused ? 'Resume' : 'Pause'}
             </button>
-            <button type="button" className="btn" onClick={replay.skipToEnd}>
+            <button type="button" className="btn btn-secondary" onClick={replay.skipToEnd}>
               Skip to end
             </button>
           </div>
@@ -319,7 +423,8 @@ function MatchView({ match, strategies }: { match: ArenaMatch; strategies: Strat
       <Scoreboard match={shown} strategyName={strategyName} />
       {live && (
         <p className="live-banner" role="status">
-          Live. This Match is still running. It keeps going if you close this page.
+          <span className="live-dot" aria-hidden="true" />
+          Live. Keeps running if you close this page.
         </p>
       )}
       {match.messages.length === 0 && !live ? (

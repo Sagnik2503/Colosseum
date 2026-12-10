@@ -87,7 +87,7 @@ export function ReviewPage({ target, enrichmentNote, onReset, onContinue }: Revi
         <div>
           <h1>Check what Colosseum understood</h1>
           <p className="lede">
-            What you entered, and what Colosseum inferred from it. Tests are generated from both.
+            Tests are built from what you entered and what Colosseum inferred. Check both.
           </p>
         </div>
         <div className="button-row">

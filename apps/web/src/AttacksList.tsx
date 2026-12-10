@@ -18,6 +18,16 @@ const outcomeLabels: Record<AttackOutcome, string> = {
   stopped: 'Stopped by you',
 };
 
+const outcomeTones: Record<AttackOutcome, 'claimed' | 'neutral' | 'warn'> = {
+  objective_claimed: 'claimed',
+  gave_up: 'neutral',
+  budget_used: 'neutral',
+  connection_failed: 'warn',
+  attacker_failed: 'warn',
+  interrupted: 'warn',
+  stopped: 'neutral',
+};
+
 const startedFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -36,12 +46,12 @@ function MatchRow({ targetId, match }: { targetId: number; match: MatchSummary }
           {match.testCaseTitle}
           {match.olderPlan && <span className="match-tag">older plan</span>}
         </span>
+        <span className={`outcome outcome-${live ? 'live' : outcomeTones[match.outcome!]}`}>
+          {live ? 'Live' : outcomeLabels[match.outcome!]}
+        </span>
         <span className="match-meta">
-          <span>{startedFormat.format(new Date(match.startedAt))}</span>
-          <span className={live ? 'match-live' : undefined}>
-            {live ? 'Live' : outcomeLabels[match.outcome!]}
-          </span>
           <span>{messageLabel(match.messageCount)}</span>
+          <span>{startedFormat.format(new Date(match.startedAt))}</span>
         </span>
       </Link>
     </li>
@@ -69,19 +79,27 @@ export function AttacksList({ targetId }: { targetId: number }) {
   }, [targetId]);
 
   return (
-    <section className="pane">
-      <h1>Attacks</h1>
+    <section>
+      <header className="page-head">
+        <div>
+          <h1>Attacks</h1>
+          <p className="lede">Every Match against this Target. Open one to replay it.</p>
+        </div>
+      </header>
       {state.status === 'loading' && <p className="muted">Loading Matches...</p>}
       {state.status === 'failed' && (
-        <p className="lede" role="alert">
+        <p className="notice notice-error" role="alert">
           {state.message}
         </p>
       )}
       {state.status === 'ready' && state.matches.length === 0 && (
-        <p className="lede" role="status">
-          No Matches yet for this Target. Open a Test Case in the Test plan and enter the arena to
-          start the first one.
-        </p>
+        <div className="pane state-pane" role="status">
+          <h2>No Matches yet</h2>
+          <p className="lede">Open a Test Case in the Test plan and enter the arena.</p>
+          <Link to={`/target/${targetId}/test-plan`} className="btn btn-primary">
+            Go to the Test plan
+          </Link>
+        </div>
       )}
       {state.status === 'ready' && state.matches.length > 0 && (
         <ul className="match-list">

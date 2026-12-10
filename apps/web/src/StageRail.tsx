@@ -26,7 +26,18 @@ export function StageRail({ current, reachable, onSelect }: StageRailProps) {
           const content = (
             <>
               <span className="stage-number" aria-hidden="true">
-                {state === 'done' ? '✓' : index + 1}
+                {state === 'done' ? (
+                  <svg viewBox="0 0 12 12" width="10" height="10">
+                    <path
+                      d="M2.5 6.2 5 8.5 9.5 3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                    />
+                  </svg>
+                ) : (
+                  index + 1
+                )}
               </span>
               <span className="stage-label">{stage.label}</span>
               {state === 'done' && <span className="visually-hidden"> (complete)</span>}

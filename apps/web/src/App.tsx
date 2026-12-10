@@ -14,6 +14,7 @@ import {
 } from 'react-router';
 import './App.css';
 import { api } from './api.ts';
+import { ArenaMark } from './ArenaMark.tsx';
 import { AttacksList } from './AttacksList.tsx';
 import { Arena } from './Arena.tsx';
 import { Landing } from './Landing.tsx';
@@ -21,6 +22,7 @@ import { ReviewPage } from './ReviewPage.tsx';
 import { StageRail } from './StageRail.tsx';
 import { TargetForm } from './TargetForm.tsx';
 import { TestPlan } from './TestPlan.tsx';
+import { ThemeToggle } from './ThemeToggle.tsx';
 import type { Stage, TargetView } from './types.ts';
 
 const stageSegments: Record<string, Stage> = {
@@ -125,10 +127,12 @@ function Layout() {
   return (
     <div className="shell">
       <header className="topbar">
-        <Link to="/" className="wordmark">
-          Colosseum
+        <Link to="/" className="wordmark" aria-label="Colosseum home">
+          <ArenaMark className="wordmark-mark" />
+          <span>Colosseum</span>
         </Link>
         {showRail && <StageRail current={current} reachable={reachable} onSelect={selectStage} />}
+        <ThemeToggle />
       </header>
       <main className="content">
         <div className="page" key={pathname}>
