@@ -85,32 +85,24 @@ For full-stack changes that affect what the user sees, add before/after screensh
 
 ## Grilling & Decision Making
 
-## Grilling Instructions
-
-- Whenever a discussion involves architectural, technical, or product decisions requiring user input, **MUST invoke the `grill-with-docs` skill**.
-- **Ask descriptive, well-explained questions, not short or generic one-liners.** Each question should feel like a small decision discussion that helps me understand the problem before making a choice.
-- Before asking a question, explain the context, why the decision matters, and how it affects the overall feature or architecture.
-- Explain unfamiliar technical terms in simple language. Never assume I already understand the concepts being discussed.
-- Use realistic examples and scenarios to demonstrate how different approaches would work in the actual product.
-- Present the available options, explaining what each means, its advantages, disadvantages, trade-offs, and practical consequences.
-- Always provide your recommended approach and explain why you consider it the best choice.
-- Structure questions conversationally: provide sufficient background, explore alternatives, explain trade-offs, give a recommendation, and then ask one clear decision-oriented question.
-- Avoid mechanically following a rigid template. Keep the discussion natural, engaging, and educational.
-- Ask **one major decision at a time**. Build subsequent questions based on my previous answers rather than overwhelming me with unrelated questions.
+- Whenever a discussion involves architectural, technical, or product decisions requiring user input, **MUST invoke the `grilling` and `domain-modeling` skills**.
+- Treat each question as a small decision discussion. I may not know the concepts involved, so explain them in plain language, with a realistic example from the product. Cover why the decision matters, the real options and their practical consequences, and which one you recommend and why. Give the explanation the room it needs.
+- Ask **one major decision at a time**, and build the next question on my previous answer.
+- This overrides the `grilling` skill where it asks a whole round of questions at once: ask only the most important open question, then wait for my answer.
 - Challenge my assumptions, identify overlooked requirements, edge cases, and potential gaps instead of simply agreeing with my suggestions.
 - Cross-check proposed decisions against existing project documentation, architecture decisions, glossary, and previous discussions. Highlight conflicts and explain them.
 - Keep MVP requirements in mind. Distinguish between essential functionality and improvements that can wait. Avoid unnecessary complexity and overengineering.
-- Maintain a concise but sufficiently descriptive communication style. Do not sacrifice useful explanations just to keep questions short.
 - Summarize important decisions, identify unresolved questions, and obtain my explicit approval before finalizing major decisions or proceeding with implementation.
 
 ## Learning & Communication
 
 - Whenever explaining code, technical concepts, architecture, features, or implementation decisions, **MUST invoke the `i-have-adhd` skill**.
 - Explain the bigger picture and WHY before HOW.
+- This overrides the `i-have-adhd` rule to lead with the next action, but only for explanations: open those with the why. For everything else, lead with the action.
 - Use simple language, realistic examples, and small, manageable explanations.
 - Break complex topics into smaller steps. Avoid information overload and unnecessary jargon.
 - Connect new concepts to existing project knowledge.
 - During implementation, explain unfamiliar tools, code, and design choices before asking the user to implement them.
 - Prioritize understanding and retention over speed.
 
-**When both skills apply, invoke both. Skill invocation means actually loading and following the skill instructions, not merely mentioning them. Never silently skip a required skill.**
+When decision-making and explanation both apply, load the skills for both.

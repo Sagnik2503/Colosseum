@@ -1,0 +1,103 @@
+--- a/archify/SKILL.md
++++ b/archify/SKILL.md
+@@ -2,3 +2,3 @@
+ name: archify
+-description: "Create validated architecture, workflow, sequence, data-flow, lifecycle/state, ERD, class, tree, timeline, and waterfall diagrams as explorable standalone HTML with dark/light themes, motion and image/SVG/WebM export. Accept requirements or Mermaid and trace repository evidence for code-backed diagrams. Use when visualizing systems, API calls, pipelines, schemas, histories, timings, or everyday steps and relationships. Investigate repository architecture, coupling and refactoring scope with Code Analysis. Add guided stories and video to native diagrams. For page or explainer requests (做成一页, 用页面讲), turn the answer into a one-page Explainer with the conclusion first, structured panels, native diagrams and charts. By default, briefly offer a page for a complex flow, diagnosis, comparison or test/review report and generate only on request. Set [archify explainer: on-demand] to silence offers or [archify explainer: proactive] to generate for eligible answers unasked. Not for dashboards."
++description: "Create validated architecture, workflow, sequence, data-flow, lifecycle/state, ERD, class, tree, timeline, and waterfall diagrams as explorable standalone HTML with dark/light themes, motion and image/SVG/WebM export. Accept requirements or Mermaid and trace repository evidence for code-backed diagrams. Use when visualizing systems, API calls, pipelines, schemas, histories, timings, or everyday steps and relationships. Investigate repository architecture, coupling and refactoring scope with Code Analysis. Add guided stories and video to native diagrams. For page or explainer requests (做成一页, 用页面讲), turn the answer into a one-page Explainer with the conclusion first, structured panels, native diagrams and charts. Not for dashboards."
+ license: Apache-2.0
+--- a/ask-matt/SKILL.md
++++ b/ask-matt/SKILL.md
+@@ -29,3 +29,3 @@
+ 
+-   Either way, the code gets built by driving **`/tdd`** (one red-green slice at a time) and closes out with **`/code-review`**, a two-axis review (Standards + Spec) of the diff. `/implement` runs both per ticket; `/implement-spec`'s implementers each drive `/tdd`, and it runs one `/code-review` over the integration branch. Reach for **`/tdd`** on its own when you just want to build a concrete behaviour test-first without a full spec, and **`/code-review`** on its own whenever you want to review a branch or PR against a fixed point.
++   Either way, the code gets built by driving **`/tdd`** (one red-green slice at a time) and closes out with **`/code-review`**, a review of the diff for bugs and broken `CLAUDE.md` rules. `/implement` runs both per ticket; `/implement-spec`'s implementers each drive `/tdd`, and it runs one `/code-review` over the integration branch. Reach for **`/tdd`** on its own when you just want to build a concrete behaviour test-first without a full spec, and **`/code-review`** on its own whenever you want to review a branch or PR against a fixed point.
+ 
+--- a/chief-of-staff/SKILL.md
++++ b/chief-of-staff/SKILL.md
+@@ -74,2 +74,2 @@
+ 
+-Be relentless in improving the environment. Use every user message as an excuse to search for these improvements.
++When a task exposes a gap in the environment, suggest the improvement that would have prevented it.
+--- a/diagnosing-bugs/SKILL.md
++++ b/diagnosing-bugs/SKILL.md
+@@ -21,3 +21,3 @@
+ 
+-Spend disproportionate effort here. **Be aggressive. Be creative. Refuse to give up.**
++Spend most of your effort here.
+ 
+--- a/find-skills/SKILL.md
++++ b/find-skills/SKILL.md
+@@ -2,3 +2,3 @@
+ name: find-skills
+-description: Helps users discover and install agent skills when they ask questions like "how do I do X", "find a skill for X", "is there a skill that can...", or express interest in extending capabilities. This skill should be used when the user is looking for functionality that might exist as an installable skill.
++description: Find and install agent skills. Use when the user asks for a skill, or wants to add a capability to their agent.
+ ---
+@@ -13,5 +13,3 @@
+ 
+-- Asks "how do I do X" where X might be a common task with an existing skill
+ - Says "find a skill for X" or "is there a skill for X"
+-- Asks "can you do X" where X is a specialized capability
+ - Expresses interest in extending agent capabilities
+@@ -47,4 +45,4 @@
+ For example, top skills for web development include:
+-- `vercel-labs/agent-skills` — React, Next.js, web design (100K+ installs each)
+-- `anthropics/skills` — Frontend design, document processing (100K+ installs)
++- `vercel-labs/agent-skills` — React, Next.js, web design
++- `anthropics/skills` — Frontend design, document processing
+ 
+--- a/i-have-adhd/SKILL.md
++++ b/i-have-adhd/SKILL.md
+@@ -109,8 +109,2 @@
+ 
+-Forbidden openers: "Great question," "Let me...", "I'll...", "Sure!", "Looking at your...", "To answer your question..."
+-
+-Forbidden recaps after a completed task: "I've now done X, Y, and Z, which means..."
+-
+-Forbidden closers: "Let me know if you need anything else," "Hope this helps," "Happy to clarify," "Feel free to ask."
+-
+ Start with the answer. End when the answer is done.
+--- a/setup-pre-commit/SKILL.md
++++ b/setup-pre-commit/SKILL.md
+@@ -18,3 +18,3 @@
+ 
+-Check for `package-lock.json` (npm), `pnpm-lock.yaml` (pnpm), `yarn.lock` (yarn), `bun.lockb` (bun). Use whichever is present. Default to npm if unclear.
++Check for `package-lock.json` (npm), `pnpm-lock.yaml` (pnpm), `yarn.lock` (yarn), `bun.lock` or `bun.lockb` (bun). Use whichever is present. Default to npm if unclear.
+ 
+--- a/setup-ts-deep-modules/SKILL.md
++++ b/setup-ts-deep-modules/SKILL.md
+@@ -40,3 +40,3 @@
+ 
+-- **Package manager**: `pnpm-lock.yaml` → pnpm, `yarn.lock` → yarn, `bun.lockb` → bun, else npm. Use it for every command below (`pnpm`/`yarn`/`npm run`/`bunx`).
++- **Package manager**: `pnpm-lock.yaml` → pnpm, `yarn.lock` → yarn, `bun.lock` or `bun.lockb` → bun, else npm. Use it for every command below (`pnpm`/`yarn`/`npm run`/`bunx`).
+ - **Packages root**: if `src/` exists use `src/packages`, else `packages`. Confirm the choice with the user if the repo already has a different obvious convention.
+--- a/to-spec/SKILL.md
++++ b/to-spec/SKILL.md
+@@ -32,3 +32,3 @@
+ 
+-A LONG, numbered list of user stories. Each user story should be in the format of:
++A numbered list of user stories, one for each distinct behaviour of the feature, including its edge and failure cases. Each user story should be in the format of:
+ 
+@@ -39,4 +39,2 @@
+ </user-story-example>
+-
+-This list of user stories should be extremely extensive and cover all aspects of the feature.
+ 
+--- a/synced/d237b55b-57d3-426d-964d-4ccfb84840af_0a071390-cb18-4922-b9ce-7227a594b519/deep-research/SKILL.md
++++ b/synced/d237b55b-57d3-426d-964d-4ccfb84840af_0a071390-cb18-4922-b9ce-7227a594b519/deep-research/SKILL.md
+@@ -122,3 +122,3 @@
+ 
+-**This step can only be followed once** - after the researchers finish, move immediately to Step 6, regardless of what results you get back. If you kick off any more research, you will hit timeouts or rate limits, meaning the user will never get an answer to their query. **To help yourself remember this, you should always output "After these researchers finish, I will move directly to coordinating the report writer" when choosing to kick off additional research.**
++**This step can only be followed once** - after the researchers finish, move immediately to Step 6, regardless of what results you get back. If you kick off any more research, you will hit timeouts or rate limits, meaning the user will never get an answer to their query.
+ 
+--- a/synced/d237b55b-57d3-426d-964d-4ccfb84840af_0a071390-cb18-4922-b9ce-7227a594b519/skill-creator/SKILL.md
++++ b/synced/d237b55b-57d3-426d-964d-4ccfb84840af_0a071390-cb18-4922-b9ce-7227a594b519/skill-creator/SKILL.md
+@@ -326,4 +326,2 @@
+ 
+-This task is pretty important (we are trying to create billions a year in economic value here!) and your thinking time is not the blocker; take your time and really mull things over. I'd suggest writing a draft revision and then looking at it anew and making improvements. Really do your best to get into the head of the user and understand what they want and need.
+-
+ ### The iteration loop
+@@ -482,3 +480,3 @@
+ - You don't have a browser or display, so when generating the eval viewer, use `--static <output_path>` to write a standalone HTML file instead of starting a server. Then proffer a link that the user can click to open the HTML in their browser.
+-- For whatever reason, the Cowork setup seems to disincline Claude from generating the eval viewer after running the tests, so just to reiterate: whether you're in Cowork or in Claude Code, after running tests, you should always generate the eval viewer for the human to look at examples before revising the skill yourself and trying to make corrections, using `generate_review.py` (not writing your own boutique html code). Sorry in advance but I'm gonna go all caps here: GENERATE THE EVAL VIEWER *BEFORE* evaluating inputs yourself. You want to get them in front of the human ASAP!
++- After running tests, generate the eval viewer with `generate_review.py` before you judge the outputs or revise the skill yourself, so the user's feedback comes first.
+ - Feedback works differently: since there's no running server, the viewer's "Submit All Reviews" button will download `feedback.json` as a file. You can then read it from there (you may have to request access first).
