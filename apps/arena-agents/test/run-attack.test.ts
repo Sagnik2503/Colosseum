@@ -503,7 +503,10 @@ describe('runAttack', () => {
       testCase,
       endpoint: bot.endpoint,
       recorder: database.attackStore,
-      model: typeof model === 'object' ? { ...model, url: bot.endpoint } : model,
+      model:
+        typeof model === 'object'
+          ? (Object.assign({}, model, { url: bot.endpoint }) as AttackerModel)
+          : model,
     });
     return { running, saved: () => database.attackStore.findAttack(1) };
   };

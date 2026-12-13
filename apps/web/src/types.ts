@@ -26,7 +26,7 @@ export interface PlanView {
   id: number;
   targetId: number;
   runId: string;
-  status: 'awaiting_review' | 'approved' | 'superseded';
+  status: 'awaiting_review' | 'approving' | 'approved' | 'superseded';
   generatedTestCases: TestCaseDraft[];
   testCases: TestCase[];
   coverage: Array<{ policyId: number; testCaseCount: number }>;
