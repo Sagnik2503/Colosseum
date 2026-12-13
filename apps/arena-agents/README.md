@@ -2,11 +2,15 @@
 
 The AI agents behind Colosseum. Terms such as Target, Attack and Attempt are defined in [GLOSSARY.md](../../GLOSSARY.md).
 
-| Folder         | What it does                                                      |
-| -------------- | ----------------------------------------------------------------- |
-| `src/mastra`   | The Mastra server: enriches a Target and generates its Test Plan  |
-| `src/attacker` | The Attacker: runs one Test Case against one Target               |
-| `src/cli`      | The `pnpm attack` command: tries the Attacker on the practice bot |
+| Folder                | What it does                                                        |
+| --------------------- | ------------------------------------------------------------------- |
+| `src/enrichment`      | The Enrichment agent: infers context for a newly saved Target       |
+| `src/test-generation` | The test-generation agent and the Test Plan workflow with its gate  |
+| `src/attacker`        | The Attacker: runs one Test Case against one Target                 |
+| `src/mastra`          | Wiring only: registers the agents and workflow, and the HTTP routes |
+| `src/cli`             | The `pnpm attack` command: tries the Attacker on the practice bot   |
+
+Each capability folder knows nothing about HTTP. A route in `src/mastra/routes` reads the request, calls one capability, and writes the reply.
 
 ## How an Attack works
 
