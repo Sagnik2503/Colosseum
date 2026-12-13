@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { describeError } from './describe-error';
+import { describeError } from '../describe-error';
 import { limits } from './limits';
 
 export type SendToTarget = (sessionId: string, message: string) => Promise<string>;

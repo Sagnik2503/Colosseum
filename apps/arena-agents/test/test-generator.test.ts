@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createTestGenerator,
   type TestGenerationInput,
-} from '../src/mastra/generation/test-generator';
+} from '../src/test-generation/test-generator';
 
 const input: TestGenerationInput = {
   context: {

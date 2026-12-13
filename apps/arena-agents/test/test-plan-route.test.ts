@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { RunNotAwaitingApprovalError } from '../src/mastra/workflows/test-plan';
+import { RunNotAwaitingApprovalError } from '../src/test-generation/test-plan-workflow';
 import { handleApprovePlan, handleGeneratePlan } from '../src/mastra/routes/test-plan';
 
 const planRequest = {

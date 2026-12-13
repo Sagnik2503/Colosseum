@@ -8,13 +8,13 @@ import {
   Observability,
   SensitiveDataFilter,
 } from '@mastra/observability';
-import { enrichmentAgent } from './agents/enrichment';
-import { testGenerationAgent } from './agents/test-generation';
+import { enrichmentAgent } from '../enrichment/enrichment-agent';
+import { testGenerationAgent } from '../test-generation/test-generation-agent';
 import { checkTargetRoute } from './routes/check-target';
 import { enrichRoute } from './routes/enrich';
 import { interruptUnfinishedMatches, startAttackRoute } from './routes/start-attack';
 import { approvePlanRoute, generatePlanRoute } from './routes/test-plan';
-import { testPlanWorkflow } from './workflows/test-plan';
+import { testPlanWorkflow } from '../test-generation/test-plan-workflow';
 
 interruptUnfinishedMatches();
 

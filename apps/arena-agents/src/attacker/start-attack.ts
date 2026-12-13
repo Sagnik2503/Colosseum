@@ -1,6 +1,6 @@
 import type { TestCase } from 'contracts';
 import type { AttackRecorder } from 'db';
-import { describeError } from './describe-error';
+import { describeError } from '../describe-error';
 import { runAttack, type AttackerModel } from './run-attack';
 
 export interface AttackStarter {

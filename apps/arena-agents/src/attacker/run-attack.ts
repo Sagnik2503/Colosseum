@@ -2,7 +2,7 @@ import type { AttackOutcome, TestCase } from 'contracts';
 import type { AttackRecorder } from 'db';
 import { createAttackSession } from './attack-session';
 import { runAttackerAgent, type AttackerModel } from './attacker-agent';
-import { describeError } from './describe-error';
+import { describeError } from '../describe-error';
 import { connectToTarget } from './target-connection';
 
 export type { AttackerModel } from './attacker-agent';

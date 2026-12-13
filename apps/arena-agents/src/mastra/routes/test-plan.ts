@@ -5,7 +5,7 @@ import {
   PlanRequestSchema,
   RunNotAwaitingApprovalError,
   type PlanRunner,
-} from '../workflows/test-plan';
+} from '../../test-generation/test-plan-workflow';
 import { parseJsonBody } from './request-body';
 
 const ApproveRequestSchema = z.object({ runId: z.string().min(1) });

@@ -2,12 +2,12 @@ import { Mastra } from '@mastra/core/mastra';
 import { InMemoryStore } from '@mastra/core/storage';
 import { describe, expect, test, vi } from 'vitest';
 import type { TestCaseDraft } from 'contracts';
-import type { TestGenerator } from '../src/mastra/generation/test-generator';
+import type { TestGenerator } from '../src/test-generation/test-generator';
 import {
   createPlanRunner,
   createTestPlanWorkflow,
   RunNotAwaitingApprovalError,
-} from '../src/mastra/workflows/test-plan';
+} from '../src/test-generation/test-plan-workflow';
 
 const request = {
   context: {

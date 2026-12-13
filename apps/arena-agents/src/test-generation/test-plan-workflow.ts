@@ -1,7 +1,7 @@
 import { createStep, createWorkflow } from '@mastra/core/workflows';
 import { EnrichmentSchema, TargetContextSchema, TestCaseDraftSchema } from 'contracts';
 import { z } from 'zod';
-import { createAgentTestGenerator, type TestGenerator } from '../generation/test-generator';
+import { createAgentTestGenerator, type TestGenerator } from './test-generator';
 
 export const PlanRequestSchema = z.object({
   context: TargetContextSchema,
