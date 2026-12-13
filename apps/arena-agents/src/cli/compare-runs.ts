@@ -1,6 +1,6 @@
 import type { TestCase } from 'contracts';
 import type { AttackStore, SavedAttack } from 'db';
-import { describeError } from '../attacker/describe-error';
+import { describeError } from '../describe-error';
 import { runAttack, type AttackerModel } from '../attacker/run-attack';
 import { describeEnding, summarise, type RunReport } from './run-report';
 import { leaksSecret, type PlantedSecret } from './secret-leak';

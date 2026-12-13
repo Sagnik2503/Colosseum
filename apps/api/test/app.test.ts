@@ -4,9 +4,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import type { Enrichment, Target } from 'contracts';
 import { createDatabase } from 'db';
 import { createApp } from '../src/app.ts';
-import type { Enricher } from '../src/enricher.ts';
-import type { Planner } from '../src/planner.ts';
-import { AgentsServiceError, type TargetCheck, type TargetChecker } from '../src/target-checker.ts';
+import { AgentsServiceError, type TargetCheck } from '../src/agents-client.ts';
+import { fakeAgents } from './fake-agents.ts';
 
 const validContext = {
   purpose: 'Answers questions about a customer bank account.',
@@ -51,18 +50,14 @@ describe('api', () => {
       new Promise<void>((resolve) => {
         database = createDatabase({ path: ':memory:' });
         database.migrate();
-        const enricher: Enricher = { enrich: (target) => enrich(target) };
-        const targetChecker: TargetChecker = {
-          check: (endpoint) => {
+        const agents = fakeAgents({
+          enrich: (target) => enrich(target),
+          checkTarget: (endpoint) => {
             checkedEndpoints.push(endpoint);
             return checkEndpoint(endpoint);
           },
-        };
-        const planner: Planner = {
-          generate: async () => ({ runId: 'unused', testCases: [] }),
-          approve: async () => {},
-        };
-        const app = createApp(database, enricher, planner, targetChecker);
+        });
+        const app = createApp({ ...database, agents });
         server = app.listen(0, () => {
           const { port } = server.address() as AddressInfo;
           baseUrl = `http://localhost:${port}`;

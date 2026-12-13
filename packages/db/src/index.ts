@@ -1,21 +1,16 @@
-export { createDatabase, defaultDatabasePath, PlanConflictError } from './database.ts';
+export { createDatabase, defaultDatabasePath } from './database.ts';
+export type { DatabaseHandle } from './database.ts';
+export type { SavedPolicy, SavedTarget, TargetStore } from './target-store.ts';
+export { PlanConflictError } from './plan-store.ts';
+export type { PlanStatus, PlanStore, SavedPlan } from './plan-store.ts';
 export type {
-  DatabaseHandle,
-  PlanStatus,
-  PlanStore,
-  SavedPlan,
-  SavedPolicy,
-  SavedTarget,
-  TargetStore,
-} from './database.ts';
-export type {
-  ArenaMatch,
-  ArenaMessage,
   AttackMessage,
   AttackRecorder,
   AttackStore,
   AttemptNote,
   EvaluationRecord,
+  Match,
+  MatchMessage,
   MatchSummary,
   SavedAttack,
   SavedAttackMessage,

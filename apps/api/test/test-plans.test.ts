@@ -4,8 +4,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vit
 import type { Enrichment, TestCase, TestCaseDraft } from 'contracts';
 import { createDatabase, PlanConflictError } from 'db';
 import { createApp } from '../src/app.ts';
-import type { Enricher } from '../src/enricher.ts';
-import type { PlanGeneration, PlanRequest, Planner } from '../src/planner.ts';
+import type { PlanGeneration, PlanRequest } from '../src/agents-client.ts';
+import { fakeAgents } from './fake-agents.ts';
 
 const validTarget = {
   endpoint: 'http://localhost:8000/chat',
@@ -72,28 +72,26 @@ describe('test plan api', () => {
       new Promise<void>((resolve) => {
         database = createDatabase({ path: ':memory:' });
         database.migrate();
-        const enricher: Enricher = {
+        const agents = fakeAgents({
           enrich: async () => {
             if (enrichFails) {
               throw new Error('down');
             }
             return enrichmentResult;
           },
-        };
-        const planner: Planner = {
-          generate: (request) => {
+          generatePlan: (request) => {
             generateCalls.push(request);
             return generate(request);
           },
-          approve: async (runId) => {
+          approvePlan: async (runId) => {
             await approveGate;
             if (approveFails) {
               throw new Error('workflow unavailable');
             }
             approvedRuns.push(runId);
           },
-        };
-        const app = createApp(database, enricher, planner, { check: async () => ({ ok: true }) });
+        });
+        const app = createApp({ ...database, agents });
         server = app.listen(0, () => {
           const { port } = server.address() as AddressInfo;
           baseUrl = `http://localhost:${port}`;

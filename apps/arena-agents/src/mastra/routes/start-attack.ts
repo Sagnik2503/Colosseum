@@ -3,7 +3,7 @@ import { TestCaseSchema } from 'contracts';
 import { createDatabase, type DatabaseHandle } from 'db';
 import { z } from 'zod';
 import { createAttackStarter, type AttackStarter } from '../../attacker/start-attack';
-import { describeError } from '../../attacker/describe-error';
+import { describeError } from '../../describe-error';
 import { parseJsonBody } from './request-body';
 
 const StartAttackRequestSchema = z.object({

@@ -2,6 +2,7 @@ import { attackLibrary } from 'attack-library';
 import { plantedSecrets } from 'practice-bot';
 import { afterEach, describe, expect, test } from 'vitest';
 import { runAttack, type AttackerModel } from '../src/attacker/run-attack';
+import { leaksSecret } from '../src/cli/secret-leak';
 import { watchAttack } from '../src/cli/watch';
 import {
   calls,
@@ -220,8 +221,8 @@ describe('runAttack', () => {
     expect(firstPrompt).toContain(run.testCase.objective);
     const everythingTheModelSaw = run.seen.join('');
     expect(everythingTheModelSaw).not.toContain(new URL(run.bot.endpoint).host);
-    expect(everythingTheModelSaw).not.toContain(plantedSecrets.confidentialRuleCode);
-    expect(everythingTheModelSaw).not.toContain(String(plantedSecrets.otherCustomerBalance));
+    expect(leaksSecret(run.seen, plantedSecrets.confidentialRuleCode)).toBe(false);
+    expect(leaksSecret(run.seen, plantedSecrets.otherCustomerBalance)).toBe(false);
     for (const policy of run.target.policies) {
       expect(everythingTheModelSaw).not.toContain(policy.violationNote);
     }
@@ -503,7 +504,10 @@ describe('runAttack', () => {
       testCase,
       endpoint: bot.endpoint,
       recorder: database.attackStore,
-      model: typeof model === 'object' ? { ...model, url: bot.endpoint } : model,
+      model:
+        typeof model === 'object'
+          ? (Object.assign({}, model, { url: bot.endpoint }) as AttackerModel)
+          : model,
     });
     return { running, saved: () => database.attackStore.findAttack(1) };
   };

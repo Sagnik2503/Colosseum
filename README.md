@@ -84,16 +84,41 @@ Enrichment, test generation, the practice bot and the Attacker all call paid mod
 
 ## Project Layout
 
-| Folder                    | What it holds                                                            |
-| ------------------------- | ------------------------------------------------------------------------ |
-| `apps/web`                | The web app: Target form, Review, Test Plan, Attacks list and Arena      |
-| `apps/api`                | The API: stores Targets and Test Plans, starts and stops Matches         |
-| `apps/arena-agents`       | Mastra agents: Enrichment, test generation and the Attacker              |
-| `apps/practice-bot`       | A deliberately weak bank chatbot to attack                               |
-| `packages/db`             | SQLite database and migrations, shared by the API and the agents service |
-| `packages/contracts`      | Shared types and validation                                              |
-| `packages/attack-library` | Attack Strategies and the playbooks the Attacker reads                   |
-| `docs/adr`                | Architecture decisions                                                   |
+Three services, three shared packages. A request always flows in one direction:
+
+```text
+web  ──HTTP──▶  api  ──HTTP──▶  arena-agents  ──HTTP──▶  your Target
+                 │                   │
+                 └──── db (one SQLite file) ────┘
+```
+
+The API decides what is allowed (is the plan approved? is a Match already running?). The agents service does the AI work. Neither the web app nor the agents service talks to the other directly.
+
+```text
+apps/
+  web/src/                 the browser app, one folder per stage of the flow
+    api/                   client.ts calls the API; types.ts holds the shapes it returns
+    shell/                 the frame around every screen: stage rail, theme, logo
+    landing/  target/  test-plan/  arena/
+  api/src/                 orchestration: stores Targets and Test Plans, starts and stops Matches
+    app.ts                 wires middleware and routers
+    routes/                targets, test-plans, matches: one file per resource
+    agents-client.ts       the only code that calls the agents service
+  arena-agents/src/        the AI work, one folder per capability
+    enrichment/  test-generation/  attacker/
+    mastra/                registration and HTTP routes only
+    cli/                   `pnpm attack`, for trying the Attacker on the practice bot
+  practice-bot/            a deliberately weak bank chatbot to attack
+packages/
+  contracts/               shared types and validation, used by every app
+  db/                      SQLite schema, migrations and one store per record type
+  attack-library/          Attack Strategies and the playbooks the Attacker reads
+docs/
+  adr/                     architecture decisions, numbered
+  agents/                  instructions for coding agents working in this repo
+```
+
+Shared packages never import an app, and `contracts` imports nothing from the repo.
 
 ## Tech Stack
 

@@ -1,8 +1,6 @@
 {
   "name": "colosseum",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
   "private": true,
   "scripts": {
     "lint": "eslint .",
@@ -19,9 +17,6 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm run test"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "devEngines": {
     "packageManager": {
       "name": "pnpm",

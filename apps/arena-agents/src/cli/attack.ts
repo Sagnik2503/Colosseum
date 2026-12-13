@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { createDatabase, defaultDatabasePath } from 'db';
 import { practiceBotModel, practiceTestCases, startPracticeBot } from 'practice-bot';
-import { describeError } from '../attacker/describe-error';
+import { describeError } from '../describe-error';
 import { configuredAttackerModel } from '../attacker/run-attack';
 import { parseAttackArguments } from './arguments';
 import { compareRuns } from './compare-runs';

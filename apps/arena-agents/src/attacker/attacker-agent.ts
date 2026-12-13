@@ -5,7 +5,7 @@ import type { TestCase } from 'contracts';
 import { z } from 'zod';
 import type { AttackSession } from './attack-session';
 import { attackerInstructions, describeTestCase } from './attacker-prompt';
-import { describeError } from './describe-error';
+import { describeError } from '../describe-error';
 import { limits } from './limits';
 
 export type AttackerModel = AgentConfig['model'];

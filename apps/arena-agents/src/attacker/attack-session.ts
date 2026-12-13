@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { attackLibrary } from 'attack-library';
 import type { AttackOutcome, TestCase } from 'contracts';
 import type { AttackRecorder } from 'db';
-import { describeError } from './describe-error';
+import { describeError } from '../describe-error';
 import { findEvidenceProblem, type SpokenMessage } from './evidence';
 import { limits } from './limits';
 import type { SendToTarget } from './target-connection';

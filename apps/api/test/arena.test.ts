@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createDatabase } from 'db';
 import { createApp } from '../src/app.ts';
+import { fakeAgents } from './fake-agents.ts';
 
 interface MatchBody {
   targetId: number;
@@ -113,18 +114,7 @@ describe('arena api', () => {
     });
 
     await new Promise<void>((resolve) => {
-      server = createApp(
-        database,
-        {
-          enrich: async () => ({
-            inferredBehaviours: [],
-            likelyMisuse: [],
-            attackObjectives: [],
-            rationale: '',
-          }),
-        },
-        { generate: async () => ({ runId: 'x', testCases: [] }), approve: async () => {} },
-      ).listen(0, () => {
+      server = createApp({ ...database, agents: fakeAgents() }).listen(0, () => {
         baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
         resolve();
       });

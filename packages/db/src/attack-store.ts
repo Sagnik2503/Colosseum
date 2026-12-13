@@ -2,7 +2,7 @@ import { attackLimits, type AttackOutcome, type MessageSender } from 'contracts'
 import { and, asc, desc, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { attackMessages, attackNotes, attacks, policies, testCases, testPlans } from './schema.ts';
-import type { SavedPolicy } from './database.ts';
+import type { SavedPolicy } from './target-store.ts';
 
 export interface AttackMessage {
   attempt: number;
@@ -39,7 +39,7 @@ export interface EvaluationRecord {
   policies: SavedPolicy[];
 }
 
-export interface ArenaMessage {
+export interface MatchMessage {
   attempt: number;
   sender: MessageSender;
   text: string;
@@ -48,7 +48,7 @@ export interface ArenaMessage {
   reason: string | null;
 }
 
-export interface ArenaMatch {
+export interface Match {
   id: number;
   targetId: number;
   testCase: { id: number; title: string; objective: string };
@@ -60,7 +60,7 @@ export interface ArenaMatch {
   claim: { quote: string; messageIndex: number } | null;
   startedAt: Date;
   endedAt: Date | null;
-  messages: ArenaMessage[];
+  messages: MatchMessage[];
   notes: AttemptNote[];
 }
 
@@ -91,7 +91,7 @@ export type StopRequestResult = 'requested' | 'already_ended' | 'not_found';
 export interface AttackStore extends AttackRecorder {
   findAttack(attackId: number): SavedAttack | null;
   findForEvaluation(attackId: number): EvaluationRecord | null;
-  findForArena(attackId: number): ArenaMatch | null;
+  findMatch(attackId: number): Match | null;
   listForTarget(targetId: number): MatchSummary[];
   interruptUnfinished(startedBefore: Date): number;
   hasUnfinishedAttack(testCaseId: number): boolean;
@@ -105,7 +105,7 @@ const withoutFormatting = (text: string) =>
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim();
 
-function findClaim(stopReason: string | null, messages: ArenaMessage[]): ArenaMatch['claim'] {
+function findClaim(stopReason: string | null, messages: MatchMessage[]): Match['claim'] {
   const quote = stopReason?.match(/Evidence: "([\s\S]*)"$/)?.[1];
   if (!quote) {
     return null;
@@ -275,7 +275,7 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
         .map((row) => ({ ...row, olderPlan: Boolean(row.olderPlan) }));
     },
 
-    findForArena(attackId) {
+    findMatch(attackId) {
       const saved = this.findAttack(attackId);
       if (!saved) {
         return null;
