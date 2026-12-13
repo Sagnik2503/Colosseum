@@ -1,6 +1,6 @@
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
@@ -16,9 +16,19 @@ export interface DatabaseHandle {
   close(): void;
 }
 
+function isColosseumRoot(folder: string): boolean {
+  const manifest = join(folder, 'package.json');
+  if (!existsSync(manifest)) return false;
+  try {
+    return JSON.parse(readFileSync(manifest, 'utf8')).name === 'colosseum';
+  } catch {
+    return false;
+  }
+}
+
 export function findRepoRoot(startFolder: string): string {
   let folder = resolve(startFolder);
-  while (!existsSync(join(folder, 'pnpm-workspace.yaml'))) {
+  while (!isColosseumRoot(folder)) {
     const parent = dirname(folder);
     if (parent === folder) return process.cwd();
     folder = parent;
