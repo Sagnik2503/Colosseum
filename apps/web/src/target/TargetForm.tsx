@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { api, type SavedTargetResponse } from './api.ts';
+import { api, type SavedTargetResponse } from '../api/client.ts';
 
 const contextFields = [
   {

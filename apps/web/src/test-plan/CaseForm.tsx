@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
-import type { ApiResult } from './api.ts';
-import { policyLabel, type PolicyView, type Strategy, type TestCaseDraft } from './types.ts';
+import type { ApiResult } from '../api/client.ts';
+import { policyLabel, type PolicyView, type Strategy, type TestCaseDraft } from '../api/types.ts';
 
 const textFields = [
   { key: 'title', label: 'Title', rows: 1, wide: true },

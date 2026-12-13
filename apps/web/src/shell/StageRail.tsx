@@ -1,4 +1,4 @@
-import type { Stage } from './types.ts';
+import type { Stage } from '../api/types.ts';
 
 const stages: Array<{ id: Stage; label: string }> = [
   { id: 'target', label: 'Target' },

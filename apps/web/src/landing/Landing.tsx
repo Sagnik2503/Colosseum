@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { ArenaRings } from './ArenaMark.tsx';
+import { ArenaRings } from '../shell/ArenaMark.tsx';
 
 const exchange = [
   {

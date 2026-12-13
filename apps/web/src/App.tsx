@@ -13,17 +13,17 @@ import {
   Navigate,
 } from 'react-router';
 import './App.css';
-import { api } from './api.ts';
-import { ArenaMark } from './ArenaMark.tsx';
-import { AttacksList } from './AttacksList.tsx';
-import { Arena } from './Arena.tsx';
-import { Landing } from './Landing.tsx';
-import { ReviewPage } from './ReviewPage.tsx';
-import { StageRail } from './StageRail.tsx';
-import { TargetForm } from './TargetForm.tsx';
-import { TestPlan } from './TestPlan.tsx';
-import { ThemeToggle } from './ThemeToggle.tsx';
-import type { Stage, TargetView } from './types.ts';
+import { api } from './api/client.ts';
+import { ArenaMark } from './shell/ArenaMark.tsx';
+import { AttacksList } from './arena/AttacksList.tsx';
+import { Arena } from './arena/Arena.tsx';
+import { Landing } from './landing/Landing.tsx';
+import { ReviewPage } from './target/ReviewPage.tsx';
+import { StageRail } from './shell/StageRail.tsx';
+import { TargetForm } from './target/TargetForm.tsx';
+import { TestPlan } from './test-plan/TestPlan.tsx';
+import { ThemeToggle } from './shell/ThemeToggle.tsx';
+import type { Stage, TargetView } from './api/types.ts';
 
 const stageSegments: Record<string, Stage> = {
   review: 'review',

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { api } from './api.ts';
+import { api } from '../api/client.ts';
 import { useReplay } from './useReplay.ts';
-import type { Match, MatchMessage, AttackOutcome, Strategy } from './types.ts';
+import type { Match, MatchMessage, AttackOutcome, Strategy } from '../api/types.ts';
 
 type MatchState =
   | { status: 'loading' }

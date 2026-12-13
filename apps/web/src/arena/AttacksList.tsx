@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { api } from './api.ts';
-import type { AttackOutcome, MatchSummary } from './types.ts';
+import { api } from '../api/client.ts';
+import type { AttackOutcome, MatchSummary } from '../api/types.ts';
 
 type ListState =
   | { status: 'loading' }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { api, type ApiResult } from './api.ts';
+import { api, type ApiResult } from '../api/client.ts';
 import { CaseForm } from './CaseForm.tsx';
 import { TestCaseDetail } from './TestCaseDetail.tsx';
 import {
@@ -9,7 +9,7 @@ import {
   type Strategy,
   type TargetView,
   type TestCaseDraft,
-} from './types.ts';
+} from '../api/types.ts';
 
 type PlanResponse = ApiResult<{ plan: PlanView }>;
 type Phase = 'loading' | 'empty' | 'generating' | 'ready' | 'load-failed';

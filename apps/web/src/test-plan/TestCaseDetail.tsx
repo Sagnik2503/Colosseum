@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ApiResult } from './api.ts';
+import type { ApiResult } from '../api/client.ts';
 import { CaseForm } from './CaseForm.tsx';
 import {
   policyLabel,
@@ -7,7 +7,7 @@ import {
   type Strategy,
   type TestCase,
   type TestCaseDraft,
-} from './types.ts';
+} from '../api/types.ts';
 
 interface TestCaseDetailProps {
   testCase: TestCase;

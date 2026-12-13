@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
-import { policyLabel, type TargetView } from './types.ts';
+import { policyLabel, type TargetView } from '../api/types.ts';
 
 const contextRows = [
   ['Purpose', 'purpose'],
