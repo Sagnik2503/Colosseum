@@ -258,6 +258,9 @@ importers:
       contracts:
         specifier: workspace:*
         version: link:../../packages/contracts
+      db:
+        specifier: workspace:*
+        version: link:../../packages/db
       zod:
         specifier: ^4.5.0
         version: 4.6.7
@@ -265,9 +268,6 @@ importers:
       '@types/node':
         specifier: latest
         version: 26.6.11
-      db:
-        specifier: workspace:*
-        version: link:../../packages/db
       mastra:
         specifier: latest
         version: 1.41.0(@hono/node-server@2.1.11(hono@4.13.23))(@mastra/core@1.87.0(ai@7.1.1(zod@4.6.7))(express@5.3.0)(zod@4.6.7))(bare-buffer@3.7.4)(zod@4.6.7)

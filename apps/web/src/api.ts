@@ -1,5 +1,5 @@
 import type {
-  ArenaMatch,
+  Match,
   MatchSummary,
   PlanView,
   Strategy,
@@ -57,7 +57,7 @@ export interface SavedTargetResponse {
 
 export const api = {
   getMatch: (matchId: string) =>
-    request<{ match: ArenaMatch }>('GET', `/attacks/${encodeURIComponent(matchId)}`),
+    request<{ match: Match }>('GET', `/attacks/${encodeURIComponent(matchId)}`),
   stopMatch: (matchId: number) =>
     request<{ stopRequested: true }>('POST', `/attacks/${matchId}/stop`),
   startMatch: (targetId: number, testCaseId: number) =>

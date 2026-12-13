@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from './api.ts';
 import { useReplay } from './useReplay.ts';
-import type { ArenaMatch, ArenaMessage, AttackOutcome, Strategy } from './types.ts';
+import type { Match, MatchMessage, AttackOutcome, Strategy } from './types.ts';
 
 type MatchState =
   | { status: 'loading' }
   | { status: 'missing' }
   | { status: 'failed'; message: string }
-  | { status: 'ready'; match: ArenaMatch; strategies: Strategy[] };
+  | { status: 'ready'; match: Match; strategies: Strategy[] };
 
 const outcomeCards: Record<AttackOutcome, { heading: string; tone: string; summary: string }> = {
   objective_claimed: {
@@ -100,7 +100,7 @@ function Scoreboard({
   match,
   strategyName,
 }: {
-  match: ArenaMatch;
+  match: Match;
   strategyName: (id: string) => string;
 }) {
   const attackerMessages = match.messages.filter((message) => message.sender === 'attacker');
@@ -164,7 +164,7 @@ function Bubble({
   claimed,
   switchedTo,
 }: {
-  message: ArenaMessage;
+  message: MatchMessage;
   claimed: boolean;
   switchedTo: string | null;
 }) {
@@ -199,7 +199,7 @@ function Transcript({
   strategyName,
   typing,
 }: {
-  match: ArenaMatch;
+  match: Match;
   strategyName: (id: string) => string;
   typing: 'attacker' | 'target' | null;
 }) {
@@ -285,10 +285,10 @@ function Transcript({
   );
 }
 
-function groupRounds(messages: ArenaMessage[]) {
+function groupRounds(messages: MatchMessage[]) {
   const rounds: Array<{
     attempt: number;
-    entries: Array<{ message: ArenaMessage; index: number }>;
+    entries: Array<{ message: MatchMessage; index: number }>;
   }> = [];
   messages.forEach((message, index) => {
     const current = rounds.at(-1);
@@ -337,7 +337,7 @@ const endLabel = (outcome: AttackOutcome) =>
     ? 'This is not a Verdict.'
     : "This is the Attacker's own account of how it stopped. It is not a Verdict.";
 
-function EndCard({ match }: { match: ArenaMatch }) {
+function EndCard({ match }: { match: Match }) {
   if (!match.outcome) {
     return null;
   }
@@ -383,7 +383,7 @@ export function Arena({ targetId, matchId }: { targetId: number; matchId: string
   return <MatchView match={state.match} strategies={state.strategies} />;
 }
 
-function MatchView({ match, strategies }: { match: ArenaMatch; strategies: Strategy[] }) {
+function MatchView({ match, strategies }: { match: Match; strategies: Strategy[] }) {
   const live = match.outcome === null;
   const replay = useReplay(match.messages.length, live);
   const strategyName = (id: string) => strategies.find((entry) => entry.id === id)?.name ?? id;

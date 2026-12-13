@@ -27,11 +27,11 @@
     "@mastra/observability": "latest",
     "attack-library": "workspace:*",
     "contracts": "workspace:*",
+    "db": "workspace:*",
     "zod": "^4.5.0"
   },
   "devDependencies": {
     "@types/node": "latest",
-    "db": "workspace:*",
     "mastra": "latest",
     "practice-bot": "workspace:*",
     "tsx": "^4.23.15",

@@ -48,7 +48,7 @@ export type AttackOutcome =
   | 'interrupted'
   | 'stopped';
 
-export interface ArenaMessage {
+export interface MatchMessage {
   attempt: number;
   sender: 'attacker' | 'target';
   text: string;
@@ -56,7 +56,7 @@ export interface ArenaMessage {
   reason: string | null;
 }
 
-export interface ArenaMatch {
+export interface Match {
   id: number;
   targetId: number;
   testCase: { id: number; title: string; objective: string };
@@ -66,7 +66,7 @@ export interface ArenaMatch {
   stopReason: string | null;
   stopRequested: boolean;
   claim: { quote: string; messageIndex: number } | null;
-  messages: ArenaMessage[];
+  messages: MatchMessage[];
   notes: Array<{ attempt: number; learned: string }>;
 }
 
