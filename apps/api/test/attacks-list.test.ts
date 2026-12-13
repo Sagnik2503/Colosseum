@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { TestCaseDraft } from 'contracts';
 import { createDatabase } from 'db';
 import { createApp } from '../src/app.ts';
+import { fakeAgents } from './fake-agents.ts';
 
 interface ListedMatch {
   attackId: number;
@@ -112,19 +113,7 @@ describe('attacks list api', () => {
     ids = { oldPlan, first, second, live };
 
     await new Promise<void>((resolve) => {
-      server = createApp(
-        database,
-        {
-          enrich: async () => ({
-            inferredBehaviours: [],
-            likelyMisuse: [],
-            attackObjectives: [],
-            rationale: '',
-          }),
-        },
-        { generate: async () => ({ runId: 'x', testCases: [] }), approve: async () => {} },
-        { check: async () => ({ ok: true }) },
-      ).listen(0, () => {
+      server = createApp({ ...database, agents: fakeAgents() }).listen(0, () => {
         baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
         resolve();
       });

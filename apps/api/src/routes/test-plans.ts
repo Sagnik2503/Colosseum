@@ -8,13 +8,7 @@ import {
   type SavedTarget,
   type TargetStore,
 } from 'db';
-import type { Planner } from './planner.ts';
-
-interface TestPlanDependencies {
-  targetStore: TargetStore;
-  planStore: PlanStore;
-  planner: Planner;
-}
+import type { AgentsClient } from '../agents-client.ts';
 
 const planChanged =
   'The test plan changed while it was being generated. Reload and try again if you still want a new plan.';
@@ -78,8 +72,12 @@ function isCompletePlan(drafts: TestCaseDraft[], target: SavedTarget): boolean {
   return allValid && target.policies.every((policy) => coveredPolicyIds.has(policy.id));
 }
 
-export function createTestPlanRouter(dependencies: TestPlanDependencies): Router {
-  const { targetStore, planStore, planner } = dependencies;
+export function createTestPlanRouter(dependencies: {
+  targetStore: TargetStore;
+  planStore: PlanStore;
+  agents: AgentsClient;
+}): Router {
+  const { targetStore, planStore, agents } = dependencies;
   const router = Router({ mergeParams: true });
 
   const findTarget = (rawId: string) => {
@@ -110,7 +108,7 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
       });
     }
     try {
-      const generation = await planner.generate({
+      const generation = await agents.generatePlan({
         context: target.context,
         policies: target.policies,
         enrichment: target.enrichment,
@@ -135,17 +133,17 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
   };
 
   router.use('/:targetId/test-plan', (req, res, next) => {
-    const found = findTarget(req.params.targetId as string);
-    if ('error' in found) {
+    const found = findTarget(String(req.params.targetId));
+    if (found.status) {
       return res
         .status(found.status)
         .json({ error: found.error, ...('code' in found ? { code: found.code } : {}) });
     }
     res.locals.target = found.target;
-    next();
+    return next();
   });
 
-  router.get('/:targetId/test-plan', (req, res) => {
+  router.get('/:targetId/test-plan', (_req, res) => {
     const target = res.locals.target as SavedTarget;
     const plan = planStore.findCurrentPlan(target.id);
     if (!plan) {
@@ -156,7 +154,7 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
     return res.json({ plan: presentPlan(plan, target) });
   });
 
-  router.post('/:targetId/test-plan', async (req, res) => {
+  router.post('/:targetId/test-plan', async (_req, res) => {
     const target = res.locals.target as SavedTarget;
     if (planStore.findCurrentPlan(target.id)) {
       return res
@@ -166,7 +164,7 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
     return generateAndSave(target, null, res);
   });
 
-  router.post('/:targetId/test-plan/regenerate', async (req, res) => {
+  router.post('/:targetId/test-plan/regenerate', async (_req, res) => {
     const target = res.locals.target as SavedTarget;
     const plan = planStore.findCurrentPlan(target.id);
     if (!plan) {
@@ -180,7 +178,7 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
     return generateAndSave(target, plan, res);
   });
 
-  router.use('/:targetId/test-plan/cases', (req, res, next) => {
+  router.use('/:targetId/test-plan/cases', (_req, res, next) => {
     const target = res.locals.target as SavedTarget;
     const plan = planStore.findCurrentPlan(target.id);
     if (!plan) {
@@ -190,7 +188,7 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
       return res.status(409).json({ error: 'An approved test plan can no longer be edited' });
     }
     res.locals.plan = plan;
-    next();
+    return next();
   });
 
   router.post('/:targetId/test-plan/cases', (req, res) => {
@@ -232,7 +230,7 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
     return res.json({ plan: presentPlan(updated, target) });
   });
 
-  router.post('/:targetId/test-plan/approve', async (req, res) => {
+  router.post('/:targetId/test-plan/approve', async (_req, res) => {
     const target = res.locals.target as SavedTarget;
     const plan = planStore.findCurrentPlan(target.id);
     if (!plan) {
@@ -248,7 +246,7 @@ export function createTestPlanRouter(dependencies: TestPlanDependencies): Router
       return res.status(409).json({ error: 'This test plan is already being approved' });
     }
     try {
-      await planner.approve(plan.runId);
+      await agents.approvePlan(plan.runId);
     } catch {
       planStore.abandonApproval(plan.id);
       return res

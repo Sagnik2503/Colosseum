@@ -4,8 +4,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import type { TestCase, TestCaseDraft } from 'contracts';
 import { createDatabase } from 'db';
 import { createApp } from '../src/app.ts';
-import { AgentsServiceError } from '../src/target-checker.ts';
-import type { AttackStarter, AttackStartRequest } from '../src/attack-starter.ts';
+import { AgentsServiceError, type AttackStartRequest } from '../src/agents-client.ts';
+import { fakeAgents } from './fake-agents.ts';
 
 const draft = (title: string, policyId: number): TestCaseDraft => ({
   title,
@@ -80,24 +80,14 @@ describe('start a Match api', () => {
       testCases: [draft('Draft case', unapproved.policies[0].id)],
     }).testCases[0];
 
-    const attackStarter: AttackStarter = {
-      start: (request) => {
+    const agents = fakeAgents({
+      startAttack: (request) => {
         started.push(request);
         return startAttack(request);
       },
-    };
+    });
     await new Promise<void>((resolve) => {
-      server = createApp(
-        database,
-        {
-          enrich: async () => {
-            throw new Error('unused');
-          },
-        },
-        { generate: async () => ({ runId: 'x', testCases: [] }), approve: async () => {} },
-        { check: async () => ({ ok: true }) },
-        attackStarter,
-      ).listen(0, () => {
+      server = createApp({ ...database, agents }).listen(0, () => {
         baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
         resolve();
       });
