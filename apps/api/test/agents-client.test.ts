@@ -123,6 +123,24 @@ describe('http agents client', () => {
     expect(received).toEqual({ url: '/attacks/start', body: request });
   });
 
+  test('evaluateAttack asks the agents service to evaluate the Attack', async () => {
+    reply = json({ evaluation: { status: 'done' } });
+    await client().evaluateAttack(7);
+    expect(received).toEqual({ url: '/attacks/7/evaluate', body: {} });
+  });
+
+  test('evaluateAttack carries the refusal reason and code of the agents service', async () => {
+    reply = (res) => {
+      res.statusCode = 409;
+      res.end(JSON.stringify({ error: 'This Match is still running.', code: 'match_live' }));
+    };
+    await expect(client().evaluateAttack(7)).rejects.toMatchObject({
+      status: 409,
+      code: 'match_live',
+      reason: 'This Match is still running.',
+    });
+  });
+
   test.each([
     ['a failing service', status(500)],
     ['an unexpected shape', json({ hello: 1 })],

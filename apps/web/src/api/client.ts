@@ -1,4 +1,5 @@
 import type {
+  EvaluationView,
   Match,
   MatchSummary,
   PlanView,
@@ -60,6 +61,8 @@ export const api = {
     request<{ match: Match }>('GET', `/attacks/${encodeURIComponent(matchId)}`),
   stopMatch: (matchId: number) =>
     request<{ stopRequested: true }>('POST', `/attacks/${matchId}/stop`),
+  evaluateMatch: (matchId: number) =>
+    request<{ evaluation: EvaluationView }>('POST', `/attacks/${matchId}/evaluate`),
   startMatch: (targetId: number, testCaseId: number) =>
     request<{ attackId: number }>('POST', `/targets/${targetId}/matches`, { testCaseId }),
   listMatches: (targetId: number) =>
