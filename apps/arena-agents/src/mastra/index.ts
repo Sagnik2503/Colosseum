@@ -12,6 +12,7 @@ import { enrichmentAgent } from '../enrichment/enrichment-agent';
 import { testGenerationAgent } from '../test-generation/test-generation-agent';
 import { checkTargetRoute } from './routes/check-target';
 import { enrichRoute } from './routes/enrich';
+import { evaluateAttackRoute } from './routes/evaluate-attack';
 import { interruptUnfinishedMatches, startAttackRoute } from './routes/start-attack';
 import { approvePlanRoute, generatePlanRoute } from './routes/test-plan';
 import { testPlanWorkflow } from '../test-generation/test-plan-workflow';
@@ -29,6 +30,7 @@ export const mastra = new Mastra({
       generatePlanRoute,
       approvePlanRoute,
       startAttackRoute,
+      evaluateAttackRoute,
     ],
   },
   workflows: { testPlan: testPlanWorkflow },

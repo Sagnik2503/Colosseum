@@ -34,16 +34,23 @@ export interface AgentsClient {
   generatePlan(request: PlanRequest): Promise<PlanGeneration>;
   approvePlan(runId: string): Promise<void>;
   startAttack(request: AttackStartRequest): Promise<{ attackId: number }>;
+  evaluateAttack(attackId: number): Promise<void>;
 }
 
 export class AgentsServiceError extends Error {
   status: number;
+  code?: string;
+  reason?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, refusal: { code?: string; reason?: string } = {}) {
     super(message);
     this.status = status;
+    this.code = refusal.code;
+    this.reason = refusal.reason;
   }
 }
+
+const RefusalSchema = z.object({ error: z.string().optional(), code: z.string().optional() });
 
 const TargetCheckSchema = z.union([
   z.object({ ok: z.literal(true) }),
@@ -63,6 +70,7 @@ const timeoutsMs = {
   generatePlan: 120_000,
   approvePlan: 120_000,
   startAttack: 30_000,
+  evaluateAttack: 180_000,
 };
 
 export function createHttpAgentsClient(options: {
@@ -82,7 +90,12 @@ export function createHttpAgentsClient(options: {
       signal: AbortSignal.timeout(options.timeoutMs ?? timeoutsMs[operation]),
     });
     if (!res.ok) {
-      throw new AgentsServiceError(`${path} failed with status ${res.status}`, res.status);
+      const refusal = RefusalSchema.safeParse(await res.json().catch(() => null));
+      throw new AgentsServiceError(
+        `${path} failed with status ${res.status}`,
+        res.status,
+        refusal.success ? { code: refusal.data.code, reason: refusal.data.error } : {},
+      );
     }
     const parsed = schema.safeParse(await res.json().catch(() => null));
     if (!parsed.success) {
@@ -101,5 +114,8 @@ export function createHttpAgentsClient(options: {
       await call('approvePlan', '/test-plans/approve', { runId }, z.unknown());
     },
     startAttack: (request) => call('startAttack', '/attacks/start', request, AttackStartedSchema),
+    evaluateAttack: async (attackId) => {
+      await call('evaluateAttack', `/attacks/${attackId}/evaluate`, {}, z.unknown());
+    },
   };
 }

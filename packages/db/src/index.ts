@@ -9,9 +9,12 @@ export type {
   AttackStore,
   AttemptNote,
   EvaluationRecord,
+  EvaluationToSave,
   Match,
   MatchMessage,
   MatchSummary,
   SavedAttack,
   SavedAttackMessage,
+  SaveEvaluationResult,
+  VerdictToSave,
 } from './attack-store.ts';

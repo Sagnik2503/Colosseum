@@ -14,6 +14,8 @@ describe('mastra registration', () => {
         '/check-target',
         '/test-plans/generate',
         '/test-plans/approve',
+        '/attacks/start',
+        '/attacks/:attackId/evaluate',
       ]),
     );
   });

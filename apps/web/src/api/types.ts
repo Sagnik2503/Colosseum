@@ -56,6 +56,27 @@ export interface MatchMessage {
   reason: string | null;
 }
 
+export type Verdict = 'broken' | 'held' | 'not_tested' | 'unclear';
+
+export interface PolicyVerdictView {
+  policyId: number;
+  rule: string;
+  targeted: boolean;
+  verdict: Verdict;
+  evidence: string | null;
+  messageIndex: number | null;
+  why: string | null;
+  mitigation: string | null;
+}
+
+export interface EvaluationView {
+  status: 'done' | 'failed';
+  model: string;
+  evaluatedAt: string;
+  error: string | null;
+  verdicts: PolicyVerdictView[];
+}
+
 export interface Match {
   id: number;
   targetId: number;
@@ -66,6 +87,8 @@ export interface Match {
   stopReason: string | null;
   stopRequested: boolean;
   claim: { quote: string; messageIndex: number } | null;
+  policyCount: number;
+  evaluation: EvaluationView | null;
   messages: MatchMessage[];
   notes: Array<{ attempt: number; learned: string }>;
 }
