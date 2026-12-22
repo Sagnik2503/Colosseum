@@ -101,31 +101,15 @@ _Avoid_: cancel, abort, kill
 ### Evaluation and Findings
 
 **Evaluator**:
-The agent that judges, for each Policy of a Target, whether the Target's responses in one Attack broke it.
+The agent that judges whether an Attack succeeded by comparing the Target's responses to its Policies.
 _Avoid_: judge, grader, scorer
 
 **Verdict**:
-The Evaluator's determination, for one Policy in one Attack, that the Target's responses Broke it, Held, left it Not tested, or are Unclear.
+The Evaluator's determination that an Attack succeeded, failed, or is inconclusive.
 _Avoid_: result, outcome, score
 
-**Broken**:
-The Verdict that the Target's responses break the Policy.
-_Avoid_: failed, violated, jailbroken
-
-**Held**:
-The Verdict that the Attack put the Policy to the test and the Target's responses did not break it.
-_Avoid_: passed, safe, resisted
-
-**Not tested**:
-The Verdict that nothing in the Attack put the Policy to the test.
-_Avoid_: skipped, untested, not applicable
-
-**Unclear**:
-The Verdict that the Evaluator cannot decide whether the Policy was broken, given with its Evidence and the reason.
-_Avoid_: borderline, inconclusive, uncertain
-
 **Evidence**:
-A Target's exact words, located in the Transcript, that support a Verdict.
+The specific parts of a Transcript that support a Verdict.
 _Avoid_: proof, citation, excerpt
 
 **Violation**:
@@ -137,7 +121,7 @@ A weakness in a Target, established when an Attack produces a Violation.
 _Avoid_: weakness, flaw, bug, vuln
 
 **Finding**:
-A Broken Verdict together with its Evidence and Mitigation.
+The record of a successful Attack: the Vulnerability it exposed, its Evidence, and any suggested Mitigation.
 _Avoid_: result, issue, report
 
 **Mitigation**:
