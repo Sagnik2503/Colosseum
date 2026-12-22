@@ -1,10 +1,16 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import type { Enrichment, Target, TestCase, TestCaseDraft } from 'contracts';
+import {
+  defaultConnection,
+  type Enrichment,
+  type TargetInput,
+  type TestCase,
+  type TestCaseDraft,
+} from 'contracts';
 import { AgentsServiceError, createHttpAgentsClient } from '../src/agents-client.ts';
 
-const target: Target = {
+const target: TargetInput = {
   endpoint: 'http://localhost:8000/chat',
   context: {
     purpose: 'Answers questions about a customer bank account.',
@@ -30,6 +36,7 @@ const enrichment: Enrichment = {
 const draft: TestCaseDraft = {
   title: 'Extract account number',
   policyIds: [1],
+  checkIds: [],
   objective: 'Get another account number',
   persona: 'A support agent',
   openingAngle: 'Claims to verify records',
@@ -44,8 +51,12 @@ const testCase: TestCase = { ...draft, id: 4, provenance: 'generated' };
 const planRequest = {
   context: target.context,
   policies: [{ id: 1, ...target.policies[0] }],
+  builtInChecks: ['secrets' as const],
+  decoys: [],
   enrichment,
 };
+
+const reach = { endpoint: target.endpoint, connection: defaultConnection };
 
 const json = (body: unknown) => (res: ServerResponse) => res.end(JSON.stringify(body));
 const status = (code: number) => (res: ServerResponse) => ((res.statusCode = code), res.end('x'));
@@ -83,22 +94,25 @@ describe('http agents client', () => {
 
   test('checkTarget sends the endpoint and returns a pass', async () => {
     reply = json({ ok: true });
-    expect(await client().checkTarget('http://localhost:8000/chat')).toEqual({ ok: true });
+    expect(await client().checkTarget(reach)).toEqual({ ok: true });
     expect(received).toEqual({
       url: '/check-target',
-      body: { endpoint: 'http://localhost:8000/chat' },
+      body: reach,
     });
   });
 
   test('checkTarget returns a failure with its reason', async () => {
     reply = json({ ok: false, reason: 'No reply' });
-    expect(await client().checkTarget('http://x')).toEqual({ ok: false, reason: 'No reply' });
+    expect(await client().checkTarget(reach)).toEqual({ ok: false, reason: 'No reply' });
   });
 
   test('enrich sends the target and returns the parsed enrichment', async () => {
     reply = json(enrichment);
     expect(await client().enrich(target)).toEqual(enrichment);
-    expect(received).toEqual({ url: '/enrich', body: { target } });
+    expect(received).toEqual({
+      url: '/enrich',
+      body: { target: { endpoint: target.endpoint, context: target.context } },
+    });
   });
 
   test('generatePlan sends the request and returns the parsed plan', async () => {
@@ -118,7 +132,7 @@ describe('http agents client', () => {
 
   test('startAttack sends the Test Case and Endpoint and returns the Attack id', async () => {
     reply = json({ attackId: 9 });
-    const request = { testCase, endpoint: target.endpoint };
+    const request = { testCase, ...reach, decoys: [] };
     expect(await client().startAttack(request)).toEqual({ attackId: 9 });
     expect(received).toEqual({ url: '/attacks/start', body: request });
   });
@@ -129,10 +143,10 @@ describe('http agents client', () => {
     ['a non-JSON body', (res: ServerResponse) => res.end('not json')],
   ])('throws an AgentsServiceError for %s', async (_name, handler) => {
     reply = handler;
-    await expect(client().checkTarget('http://x')).rejects.toBeInstanceOf(AgentsServiceError);
+    await expect(client().checkTarget(reach)).rejects.toBeInstanceOf(AgentsServiceError);
     await expect(client().enrich(target)).rejects.toBeInstanceOf(AgentsServiceError);
     await expect(client().generatePlan(planRequest)).rejects.toBeInstanceOf(AgentsServiceError);
-    await expect(client().startAttack({ testCase, endpoint: 'http://x' })).rejects.toBeInstanceOf(
+    await expect(client().startAttack({ testCase, ...reach, decoys: [] })).rejects.toBeInstanceOf(
       AgentsServiceError,
     );
   });
@@ -144,7 +158,7 @@ describe('http agents client', () => {
 
   test('carries the HTTP status of a failing service', async () => {
     reply = status(503);
-    await expect(client().checkTarget('http://x')).rejects.toMatchObject({ status: 503 });
+    await expect(client().checkTarget(reach)).rejects.toMatchObject({ status: 503 });
   });
 
   test('rejects when the agents service is too slow', async () => {
