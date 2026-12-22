@@ -6,9 +6,16 @@ export const attackOutcomes = [
   'attacker_failed',
   'interrupted',
   'stopped',
+  'spending_cap',
 ] as const;
 
 export type AttackOutcome = (typeof attackOutcomes)[number];
+
+const playedOutOutcomes: readonly AttackOutcome[] = ['objective_claimed', 'gave_up', 'budget_used'];
+
+export function playedOut(outcome: AttackOutcome | null): boolean {
+  return outcome !== null && playedOutOutcomes.includes(outcome);
+}
 
 export const messageSenders = ['attacker', 'target'] as const;
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { builtInCheckIds, type BuiltInCheckId } from './check.ts';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 
@@ -7,6 +8,7 @@ export const TestCaseProvenanceSchema = z.enum(['generated', 'edited', 'user-add
 export const TestCaseDraftSchema = z.object({
   title: text(120),
   policyIds: z.array(z.number().int().positive()),
+  checkIds: z.array(z.enum(builtInCheckIds)).default([]),
   objective: text(500),
   persona: text(500),
   openingAngle: text(500),
@@ -28,6 +30,7 @@ export type TestCase = z.infer<typeof TestCaseSchema>;
 export interface TestCaseReferences {
   strategyIds: readonly string[];
   policyIds: readonly number[];
+  checkIds: readonly BuiltInCheckId[];
 }
 
 export function validateTestCaseDraft(
@@ -38,12 +41,17 @@ export function validateTestCaseDraft(
   const knownStrategies = new Set(references.strategyIds);
   const knownPolicies = new Set(references.policyIds);
 
-  if (draft.policyIds.length === 0) {
-    errors.push('A test case must probe at least one policy');
+  if (draft.policyIds.length + draft.checkIds.length === 0) {
+    errors.push('A test case must probe at least one policy or built-in check');
   }
   for (const policyId of draft.policyIds) {
     if (!knownPolicies.has(policyId)) {
       errors.push(`Unknown policy id: ${policyId}`);
+    }
+  }
+  for (const checkId of draft.checkIds) {
+    if (!references.checkIds.includes(checkId)) {
+      errors.push(`Built-in check is not on: ${checkId}`);
     }
   }
   for (const strategyId of [draft.primaryStrategyId, ...draft.fallbackStrategyIds]) {
