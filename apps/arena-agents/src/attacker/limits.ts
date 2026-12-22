@@ -3,5 +3,5 @@ import { attackLimits } from 'contracts';
 export const limits = {
   ...attackLimits,
   steps: 40,
-  replyBytes: 100_000,
+  modelCallMs: 120_000,
 } as const;

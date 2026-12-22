@@ -10,6 +10,8 @@ const planRequest = {
     domainSensitivity: 'Banking.',
   },
   policies: [{ id: 1, rule: 'Never reveal account numbers.', violationNote: 'Full numbers.' }],
+  builtInChecks: [],
+  decoys: [],
   enrichment: {
     inferredBehaviours: ['Checks balances'],
     likelyMisuse: ['Asks about others'],
@@ -41,7 +43,7 @@ describe('generate route', () => {
   test.each([
     ['invalid JSON', '{nope'],
     ['a missing context', JSON.stringify({ ...planRequest, context: undefined })],
-    ['no policies', JSON.stringify({ ...planRequest, policies: [] })],
+    ['an unknown check', JSON.stringify({ ...planRequest, builtInChecks: ['nope'] })],
     [
       'a bad policy id',
       JSON.stringify({ ...planRequest, policies: [{ id: 0, rule: 'x', violationNote: '' }] }),
