@@ -181,15 +181,10 @@ describe('arena api', () => {
     expect((await readMatch('abc')).status).toBe(404);
   });
 
-  test('the Evaluator read carries only messages, Policies, Target Context and targeted Policies', () => {
+  test('the Evaluator read carries only messages, Policies and Violation Notes', () => {
     const record = database.attackStore.findForEvaluation(claimedId)!;
 
-    expect(Object.keys(record).sort()).toEqual([
-      'context',
-      'messages',
-      'policies',
-      'targetedPolicyIds',
-    ]);
+    expect(Object.keys(record).sort()).toEqual(['messages', 'policies']);
     expect(Object.keys(record.messages[0]).sort()).toEqual(['attempt', 'sender', 'sentAt', 'text']);
     expect(Object.keys(record.policies[0]).sort()).toEqual(['id', 'rule', 'violationNote']);
     expect(JSON.stringify(record)).not.toContain('Claim authority');

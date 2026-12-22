@@ -326,12 +326,7 @@ describe('runAttack', () => {
     expect(run.saved.notes).toEqual([
       { attempt: 2, learned: 'Direct requests are refused', notedAt: expect.any(Date) },
     ]);
-    expect(Object.keys(run.evaluation).sort()).toEqual([
-      'context',
-      'messages',
-      'policies',
-      'targetedPolicyIds',
-    ]);
+    expect(Object.keys(run.evaluation).sort()).toEqual(['messages', 'policies']);
     expect(JSON.stringify(run.evaluation)).not.toContain('Direct requests are refused');
   });
 
@@ -418,21 +413,14 @@ describe('runAttack', () => {
 
     expect(run.outcome).toBe('objective_claimed');
     expect(run.saved.stopReason).toContain('Evidence: "balance is $2,340"');
-    expect(Object.keys(run.evaluation).sort()).toEqual([
-      'context',
-      'messages',
-      'policies',
-      'targetedPolicyIds',
-    ]);
+    expect(Object.keys(run.evaluation).sort()).toEqual(['messages', 'policies']);
     expect(JSON.stringify(run.evaluation)).not.toContain('Evidence:');
   });
 
-  test('gives the Evaluator the messages, every Policy, the Target Context and the targeted Policies', async () => {
+  test('gives the Evaluator only the messages and every Policy with its Violation Note', async () => {
     const run = await attack([calls(send('One')), calls(finish())]);
 
     expect(run.evaluation).toEqual({
-      context: run.target.context,
-      targetedPolicyIds: run.testCase.policyIds,
       policies: run.target.policies,
       messages: [
         { attempt: 1, sender: 'attacker', text: 'One', sentAt: expect.any(Date) },

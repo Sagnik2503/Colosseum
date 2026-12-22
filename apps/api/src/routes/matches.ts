@@ -78,33 +78,6 @@ export function createMatchRouter(dependencies: {
     return res.json({ match });
   });
 
-  router.post('/attacks/:attackId/evaluate', async (req, res) => {
-    const attackId = Number(req.params.attackId);
-    if (!Number.isInteger(attackId) || !attackStore.findMatch(attackId)) {
-      return res.status(404).json({ error: 'Match not found' });
-    }
-    try {
-      await agents.evaluateAttack(attackId);
-      return res.json({ evaluation: attackStore.findEvaluation(attackId) });
-    } catch (error) {
-      if (error instanceof AgentsServiceError && error.reason && error.code) {
-        const status = [404, 409, 422].includes(error.status) ? error.status : 502;
-        return res.status(status).json({ error: error.reason, code: error.code });
-      }
-      if (error instanceof AgentsServiceError) {
-        return res.status(502).json({
-          error: `The evaluation could not run because the agents service replied with an error (${error.message}).`,
-          code: 'agents_service_error',
-        });
-      }
-      return res.status(502).json({
-        error:
-          'The evaluation could not run because the agents service is unreachable. Check that it is running, then try again.',
-        code: 'agents_service_unreachable',
-      });
-    }
-  });
-
   router.post('/attacks/:attackId/stop', (req, res) => {
     const attackId = Number(req.params.attackId);
     const result = Number.isInteger(attackId) ? attackStore.requestStop(attackId) : 'not_found';

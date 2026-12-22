@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
-import { attackOutcomes, messageSenders, verdicts, type TestCaseDraft } from 'contracts';
+import { attackOutcomes, messageSenders, type TestCaseDraft } from 'contracts';
 
 export const targets = sqliteTable('targets', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -115,31 +115,4 @@ export const attackNotes = sqliteTable('attack_notes', {
   attempt: integer('attempt').notNull(),
   learned: text('learned').notNull(),
   notedAt: integer('noted_at', { mode: 'timestamp_ms' }).notNull(),
-});
-
-export const evaluations = sqliteTable('evaluations', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  attackId: integer('attack_id')
-    .notNull()
-    .unique()
-    .references(() => attacks.id),
-  status: text('status', { enum: ['done', 'failed'] }).notNull(),
-  model: text('model').notNull(),
-  error: text('error'),
-  evaluatedAt: integer('evaluated_at', { mode: 'timestamp_ms' }).notNull(),
-});
-
-export const policyVerdicts = sqliteTable('policy_verdicts', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  evaluationId: integer('evaluation_id')
-    .notNull()
-    .references(() => evaluations.id),
-  policyId: integer('policy_id')
-    .notNull()
-    .references(() => policies.id),
-  verdict: text('verdict', { enum: verdicts }).notNull(),
-  evidence: text('evidence'),
-  messageIndex: integer('message_index'),
-  why: text('why'),
-  mitigation: text('mitigation'),
 });

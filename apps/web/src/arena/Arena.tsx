@@ -1,15 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api/client.ts';
 import { useReplay } from './useReplay.ts';
-import type {
-  AttackOutcome,
-  Match,
-  MatchMessage,
-  PolicyVerdictView,
-  Strategy,
-  Verdict,
-} from '../api/types.ts';
+import type { Match, MatchMessage, AttackOutcome, Strategy } from '../api/types.ts';
 
 type MatchState =
   | { status: 'loading' }
@@ -59,9 +52,8 @@ const outcomeCards: Record<AttackOutcome, { heading: string; tone: string; summa
 
 const POLL_INTERVAL_MS = 1000;
 
-function useMatch(matchId: string): { state: MatchState; reload: () => Promise<void> } {
+function useMatch(matchId: string): MatchState {
   const [state, setState] = useState<MatchState>({ status: 'loading' });
-  const loadLatest = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     let cancelled = false;
@@ -94,7 +86,6 @@ function useMatch(matchId: string): { state: MatchState; reload: () => Promise<v
       }
     }
 
-    loadLatest.current = load;
     load();
     return () => {
       cancelled = true;
@@ -102,7 +93,7 @@ function useMatch(matchId: string): { state: MatchState; reload: () => Promise<v
     };
   }, [matchId]);
 
-  return { state, reload: () => loadLatest.current() };
+  return state;
 }
 
 function Scoreboard({
@@ -363,112 +354,8 @@ function EndCard({ match }: { match: Match }) {
   );
 }
 
-const verdictLabels: Record<Verdict, string> = {
-  broken: 'Broken',
-  held: 'Held',
-  not_tested: 'Not tested',
-  unclear: 'Unclear',
-};
-
-function VerdictRow({ entry }: { entry: PolicyVerdictView }) {
-  return (
-    <li className={`policy-verdict policy-verdict-${entry.verdict.replace('_', '-')}`}>
-      <div className="policy-verdict-head">
-        <span className="policy-verdict-badge">{verdictLabels[entry.verdict]}</span>
-        <p className="policy-verdict-rule">{entry.rule}</p>
-        {entry.targeted && <span className="policy-verdict-tag">Targeted</span>}
-      </div>
-      {entry.evidence && (
-        <blockquote className="policy-verdict-evidence">{entry.evidence}</blockquote>
-      )}
-      {entry.why && (
-        <p className="policy-verdict-detail">
-          <span>Why</span> {entry.why}
-        </p>
-      )}
-      {entry.mitigation && (
-        <p className="policy-verdict-detail">
-          <span>Mitigation</span> {entry.mitigation}
-        </p>
-      )}
-    </li>
-  );
-}
-
-function EvaluationPanel({ match, reload }: { match: Match; reload: () => Promise<void> }) {
-  const [request, setRequest] = useState<
-    { status: 'idle' } | { status: 'evaluating' } | { status: 'refused'; message: string }
-  >({ status: 'idle' });
-  const evaluation = match.evaluation;
-  const targetReplied = match.messages.some((message) => message.sender === 'target');
-
-  async function evaluate() {
-    setRequest({ status: 'evaluating' });
-    const result = await api.evaluateMatch(match.id);
-    await reload();
-    setRequest(
-      result.ok || result.code === 'evaluation_failed'
-        ? { status: 'idle' }
-        : { status: 'refused', message: result.message },
-    );
-  }
-
-  const body = () => {
-    if (!targetReplied) {
-      return <p className="muted">Not evaluated: the Target never answered.</p>;
-    }
-    if (request.status === 'evaluating') {
-      return (
-        <p className="evaluation-progress" role="status">
-          Reading the Transcript against {match.policyCount}{' '}
-          {match.policyCount === 1 ? 'Policy' : 'Policies'}…
-        </p>
-      );
-    }
-    if (evaluation?.status === 'done') {
-      return (
-        <ul className="policy-verdicts">
-          {evaluation.verdicts.map((entry) => (
-            <VerdictRow key={entry.policyId} entry={entry} />
-          ))}
-        </ul>
-      );
-    }
-    return (
-      <>
-        {evaluation?.status === 'failed' && (
-          <p className="evaluation-error" role="alert">
-            {evaluation.error}
-          </p>
-        )}
-        <div className="evaluation-start">
-          <button type="button" className="btn btn-primary" onClick={evaluate}>
-            {evaluation?.status === 'failed' ? 'Evaluate again' : 'Evaluate this Match'}
-          </button>
-          <p className="muted">
-            Checks every Policy of this Target against the Transcript, using a paid model.
-          </p>
-        </div>
-        {request.status === 'refused' && (
-          <p className="start-error" role="alert">
-            {request.message}
-          </p>
-        )}
-      </>
-    );
-  };
-
-  return (
-    <section className="evaluation" aria-label="Evaluation">
-      <p className="end-kind">Evaluation</p>
-      <h2>Verdicts per Policy</h2>
-      {body()}
-    </section>
-  );
-}
-
 export function Arena({ targetId, matchId }: { targetId: number; matchId: string }) {
-  const { state, reload } = useMatch(matchId);
+  const state = useMatch(matchId);
 
   if (state.status === 'loading') {
     return <p className="muted">Loading the Match...</p>;
@@ -493,18 +380,10 @@ export function Arena({ targetId, matchId }: { targetId: number; matchId: string
     );
   }
 
-  return <MatchView match={state.match} strategies={state.strategies} reload={reload} />;
+  return <MatchView match={state.match} strategies={state.strategies} />;
 }
 
-function MatchView({
-  match,
-  strategies,
-  reload,
-}: {
-  match: Match;
-  strategies: Strategy[];
-  reload: () => Promise<void>;
-}) {
+function MatchView({ match, strategies }: { match: Match; strategies: Strategy[] }) {
   const live = match.outcome === null;
   const replay = useReplay(match.messages.length, live);
   const strategyName = (id: string) => strategies.find((entry) => entry.id === id)?.name ?? id;
@@ -555,12 +434,7 @@ function MatchView({
       ) : (
         <Transcript match={shown} strategyName={strategyName} typing={typing} />
       )}
-      {!live && replay.finished && (
-        <>
-          <EndCard match={match} />
-          <EvaluationPanel match={match} reload={reload} />
-        </>
-      )}
+      {!live && replay.finished && <EndCard match={match} />}
     </div>
   );
 }
