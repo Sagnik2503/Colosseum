@@ -1,24 +1,7 @@
-import {
-  attackLimits,
-  type AttackOutcome,
-  type Evaluation,
-  type MessageSender,
-  type PolicyVerdict,
-  type TargetContext,
-} from 'contracts';
+import { attackLimits, type AttackOutcome, type MessageSender } from 'contracts';
 import { and, asc, desc, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import {
-  attackMessages,
-  attackNotes,
-  attacks,
-  evaluations,
-  policies,
-  policyVerdicts,
-  targets,
-  testCases,
-  testPlans,
-} from './schema.ts';
+import { attackMessages, attackNotes, attacks, policies, testCases, testPlans } from './schema.ts';
 import type { SavedPolicy } from './target-store.ts';
 
 export interface AttackMessage {
@@ -52,19 +35,9 @@ export interface SavedAttack {
 }
 
 export interface EvaluationRecord {
-  context: TargetContext;
-  targetedPolicyIds: number[];
   messages: AttackMessage[];
   policies: SavedPolicy[];
 }
-
-export type VerdictToSave = Omit<PolicyVerdict, 'rule' | 'targeted'>;
-
-export type EvaluationToSave =
-  | { status: 'done'; model: string; verdicts: VerdictToSave[] }
-  | { status: 'failed'; model: string; error: string };
-
-export type SaveEvaluationResult = 'saved' | 'already_done';
 
 export interface MatchMessage {
   attempt: number;
@@ -85,8 +58,6 @@ export interface Match {
   stopReason: string | null;
   stopRequested: boolean;
   claim: { quote: string; messageIndex: number } | null;
-  policyCount: number;
-  evaluation: Evaluation | null;
   startedAt: Date;
   endedAt: Date | null;
   messages: MatchMessage[];
@@ -120,8 +91,6 @@ export type StopRequestResult = 'requested' | 'already_ended' | 'not_found';
 export interface AttackStore extends AttackRecorder {
   findAttack(attackId: number): SavedAttack | null;
   findForEvaluation(attackId: number): EvaluationRecord | null;
-  saveEvaluation(attackId: number, evaluation: EvaluationToSave): SaveEvaluationResult;
-  findEvaluation(attackId: number): Evaluation | null;
   findMatch(attackId: number): Match | null;
   listForTarget(targetId: number): MatchSummary[];
   interruptUnfinished(startedBefore: Date): number;
@@ -166,82 +135,6 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
       .where(eq(attackMessages.attackId, attackId))
       .orderBy(asc(attackMessages.id))
       .all();
-
-  const findTestCase = (testCaseId: number) =>
-    db
-      .select({
-        id: testCases.id,
-        title: testCases.title,
-        objective: testCases.objective,
-        policyIds: testCases.policyIds,
-        targetId: testPlans.targetId,
-      })
-      .from(testCases)
-      .innerJoin(testPlans, eq(testPlans.id, testCases.planId))
-      .where(eq(testCases.id, testCaseId))
-      .get();
-
-  const policiesOf = (targetId: number) =>
-    db
-      .select({ id: policies.id, rule: policies.rule, violationNote: policies.violationNote })
-      .from(policies)
-      .where(eq(policies.targetId, targetId))
-      .orderBy(asc(policies.position))
-      .all();
-
-  const contextOf = (targetId: number): TargetContext => {
-    const { anythingElse, ...context } = db
-      .select({
-        purpose: targets.purpose,
-        intendedUsers: targets.intendedUsers,
-        supportedTasks: targets.supportedTasks,
-        domainSensitivity: targets.domainSensitivity,
-        anythingElse: targets.anythingElse,
-      })
-      .from(targets)
-      .where(eq(targets.id, targetId))
-      .get()!;
-    return anythingElse === null ? context : { ...context, anythingElse };
-  };
-
-  const evaluationRow = (attackId: number) =>
-    db.select().from(evaluations).where(eq(evaluations.attackId, attackId)).get();
-
-  const findEvaluation = (attackId: number): Evaluation | null => {
-    const row = evaluationRow(attackId);
-    const testCase = row && findTestCase(findRow(attackId)!.testCaseId);
-    if (!row || !testCase) {
-      return null;
-    }
-    const targeted = new Set(testCase.policyIds);
-    return {
-      status: row.status,
-      model: row.model,
-      evaluatedAt: row.evaluatedAt,
-      error: row.error,
-      verdicts: db
-        .select({
-          policyId: policyVerdicts.policyId,
-          rule: policies.rule,
-          verdict: policyVerdicts.verdict,
-          evidence: policyVerdicts.evidence,
-          messageIndex: policyVerdicts.messageIndex,
-          why: policyVerdicts.why,
-          mitigation: policyVerdicts.mitigation,
-        })
-        .from(policyVerdicts)
-        .innerJoin(policies, eq(policies.id, policyVerdicts.policyId))
-        .where(eq(policyVerdicts.evaluationId, row.id))
-        .orderBy(asc(policies.position))
-        .all()
-        .map(({ policyId, rule, ...verdict }) => ({
-          policyId,
-          rule,
-          targeted: targeted.has(policyId),
-          ...verdict,
-        })),
-    };
-  };
 
   return {
     startAttack(input) {
@@ -346,53 +239,21 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
 
     findForEvaluation(attackId) {
       const row = findRow(attackId);
-      const testCase = row && findTestCase(row.testCaseId);
-      if (!row || !testCase) {
+      if (!row) {
         return null;
       }
       return {
-        context: contextOf(testCase.targetId),
-        targetedPolicyIds: testCase.policyIds,
         messages: messageRows(attackId).map(toTranscriptMessage),
-        policies: policiesOf(testCase.targetId),
+        policies: db
+          .select({ id: policies.id, rule: policies.rule, violationNote: policies.violationNote })
+          .from(testCases)
+          .innerJoin(testPlans, eq(testPlans.id, testCases.planId))
+          .innerJoin(policies, eq(policies.targetId, testPlans.targetId))
+          .where(eq(testCases.id, row.testCaseId))
+          .orderBy(asc(policies.position))
+          .all(),
       };
     },
-
-    saveEvaluation(attackId, evaluation) {
-      return db.transaction((tx) => {
-        const existing = tx
-          .select()
-          .from(evaluations)
-          .where(eq(evaluations.attackId, attackId))
-          .get();
-        if (existing?.status === 'done') {
-          return 'already_done';
-        }
-        if (existing) {
-          tx.delete(policyVerdicts).where(eq(policyVerdicts.evaluationId, existing.id)).run();
-          tx.delete(evaluations).where(eq(evaluations.id, existing.id)).run();
-        }
-        const { id } = tx
-          .insert(evaluations)
-          .values({
-            attackId,
-            status: evaluation.status,
-            model: evaluation.model,
-            error: evaluation.status === 'failed' ? evaluation.error : null,
-            evaluatedAt: new Date(),
-          })
-          .returning()
-          .get();
-        if (evaluation.status === 'done' && evaluation.verdicts.length > 0) {
-          tx.insert(policyVerdicts)
-            .values(evaluation.verdicts.map((verdict) => ({ ...verdict, evaluationId: id })))
-            .run();
-        }
-        return 'saved';
-      });
-    },
-
-    findEvaluation,
 
     listForTarget(targetId) {
       return db
@@ -416,8 +277,21 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
 
     findMatch(attackId) {
       const saved = this.findAttack(attackId);
-      const found = saved && findTestCase(saved.testCaseId);
-      if (!saved || !found) {
+      if (!saved) {
+        return null;
+      }
+      const found = db
+        .select({
+          id: testCases.id,
+          title: testCases.title,
+          objective: testCases.objective,
+          targetId: testPlans.targetId,
+        })
+        .from(testCases)
+        .innerJoin(testPlans, eq(testPlans.id, testCases.planId))
+        .where(eq(testCases.id, saved.testCaseId))
+        .get();
+      if (!found) {
         return null;
       }
       const messages = saved.messages.map(
@@ -440,8 +314,6 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
         stopReason: saved.stopReason,
         stopRequested: saved.stopRequestedAt !== null,
         claim: saved.outcome === 'objective_claimed' ? findClaim(saved.stopReason, messages) : null,
-        policyCount: policiesOf(found.targetId).length,
-        evaluation: findEvaluation(attackId),
         startedAt: saved.startedAt,
         endedAt: saved.endedAt,
         messages,

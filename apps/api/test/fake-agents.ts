@@ -14,9 +14,6 @@ export function fakeAgents(overrides: Partial<AgentsClient> = {}): AgentsClient 
     startAttack: async () => {
       throw new Error('startAttack was not expected in this test');
     },
-    evaluateAttack: async () => {
-      throw new Error('evaluateAttack was not expected in this test');
-    },
     ...overrides,
   };
 }

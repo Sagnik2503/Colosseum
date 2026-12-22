@@ -16,11 +16,3 @@ export type {
 } from './test-case.ts';
 export { attackLimits, attackOutcomes, messageSenders } from './attack.ts';
 export type { AttackOutcome, MessageSender } from './attack.ts';
-export { EvaluatorOutputSchema, PolicyVerdictSchema, verdicts } from './evaluation.ts';
-export type {
-  Evaluation,
-  EvaluationStatus,
-  JudgedPolicy,
-  PolicyVerdict,
-  Verdict,
-} from './evaluation.ts';

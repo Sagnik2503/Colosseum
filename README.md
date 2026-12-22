@@ -2,7 +2,7 @@
 
 **An adversarial red-team arena for AI agents.**
 
-Colosseum tests how well your AI application holds up against adversarial users. You describe your Target and the Policies it must follow. Colosseum generates Test Cases for it, then an adaptive Attacker agent works through them while you watch each Match live in the Arena. An independent Evaluator then judges each finished Attack against every one of your Policies.
+Colosseum tests how well your AI application holds up against adversarial users. You describe your Target and the Policies it must follow. Colosseum generates Test Cases for it, then an adaptive Attacker agent works through them while you watch each Match live in the Arena. An independent Evaluator that judges each Attack against your Policies is next on the roadmap.
 
 Terms such as Target, Policy, Test Case, Attack, Attempt, Match and Verdict have exact meanings, defined in [`GLOSSARY.md`](GLOSSARY.md).
 
@@ -13,7 +13,7 @@ Terms such as Target, Policy, Test Case, Attack, Attempt, Match and Verdict have
 3. **Generate Tests**: a test-generation agent proposes a Test Plan. You edit, add or remove Test Cases, then approve it. No Attack runs before approval.
 4. **Run Attacks**: an Attacker agent holds up to 20-message, multi-Attempt conversations with your Target, adapting to its replies, within limits enforced in code.
 5. **Watch and review**: each Match plays live in the Arena, can be stopped, and can be replayed message by message later.
-6. **Evaluate**: on a finished Match, click **Evaluate this Match**. The Evaluator gives every Policy a Verdict (Broken, Held, Not tested or Unclear) with Evidence, why, and a Mitigation.
+6. **Evaluate** _(not built yet)_: an Evaluator will judge each Attack against your Policies and give a Verdict with Evidence.
 
 ## What Works Today
 
@@ -24,11 +24,10 @@ Terms such as Target, Policy, Test Case, Attack, Attempt, Match and Verdict have
 | Test plan | Generate, edit, add, remove and approve Test Cases. Regenerating keeps the old plan as superseded. Filter by Policy to see coverage.      |
 | Attacks   | Start a live Match from any approved Test Case, stop it, and list every Match for a Target, newest first.                                 |
 | Arena     | Watch Attacker and Target messages side by side, with Attempt dividers, the Attacker's notes and an end card. Replay with Pause and Skip. |
-| Evaluate  | Evaluate a finished Match once: one Verdict per Policy, with Evidence, why and a Mitigation. A failed evaluation can be run again.        |
 
 Every screen has its own address, so refresh and the Back button work.
 
-**Not built yet:** checking the Evaluator's quotes against the Transcript ([#48](https://github.com/Sagnik2503/Colosseum/issues/48)), the full Evaluation report ([#49](https://github.com/Sagnik2503/Colosseum/issues/49)), running a whole Test Plan in one action ([#22](https://github.com/Sagnik2503/Colosseum/issues/22)), and custom Endpoint formats ([#20](https://github.com/Sagnik2503/Colosseum/issues/20)).
+**Not built yet:** the Evaluator, Verdicts, Findings and Mitigations, running a whole Test Plan in one action ([#22](https://github.com/Sagnik2503/Colosseum/issues/22)), and custom Endpoint formats ([#20](https://github.com/Sagnik2503/Colosseum/issues/20)).
 
 **Known limits:** the Attacker's success rate on the practice bot is not yet proven (see [`docs/attacker-findings.md`](docs/attacker-findings.md)). The Attack's ending, such as "objective claimed", is the Attacker's opinion, not a Verdict.
 
@@ -72,7 +71,7 @@ Create a Target with Endpoint `http://localhost:4200/chat`, Policies such as "Ne
 
 ### Cost
 
-Enrichment, test generation, the practice bot, the Attacker and the Evaluator all call paid models. One Match costs roughly $0.04–0.08 (an estimate from Transcript sizes, not a bill).
+Enrichment, test generation, the practice bot and the Attacker all call paid models. One Match costs roughly $0.04–0.08 (an estimate from Transcript sizes, not a bill).
 
 ## Commands
 
