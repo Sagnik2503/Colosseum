@@ -9,6 +9,7 @@ export interface Replay {
   finished: boolean;
   togglePause: () => void;
   skipToEnd: () => void;
+  restart: () => void;
 }
 
 function nearPageBottom(): boolean {
@@ -17,9 +18,9 @@ function nearPageBottom(): boolean {
 }
 
 export function useReplay(total: number, live: boolean): Replay {
-  const [revealed, setRevealed] = useState(0);
+  const [revealed, setRevealed] = useState(total);
   const [paused, setPaused] = useState(false);
-  const [following, setFollowing] = useState(true);
+  const [following, setFollowing] = useState(live);
 
   const finished = !live && revealed >= total;
 
@@ -53,5 +54,11 @@ export function useReplay(total: number, live: boolean): Replay {
     setFollowing(true);
   }, [total]);
 
-  return { revealed: live ? total : revealed, paused, finished, togglePause, skipToEnd };
+  const restart = useCallback(() => {
+    setRevealed(0);
+    setPaused(false);
+    setFollowing(true);
+  }, []);
+
+  return { revealed: live ? total : revealed, paused, finished, togglePause, skipToEnd, restart };
 }

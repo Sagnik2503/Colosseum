@@ -1,14 +1,16 @@
-import { Agent, type AgentConfig } from '@mastra/core/agent';
+import { Agent } from '@mastra/core/agent';
 import { Mastra } from '@mastra/core/mastra';
 import { createTool } from '@mastra/core/tools';
-import type { TestCase } from 'contracts';
+import type { DecoyBrief, TestCase } from 'contracts';
 import { z } from 'zod';
 import type { AttackSession } from './attack-session';
 import { attackerInstructions, describeTestCase } from './attacker-prompt';
+import { costUsd } from '../cost/pricing';
 import { describeError } from '../describe-error';
+import { nameOfModel, type AgentModel } from '../model';
 import { limits } from './limits';
 
-export type AttackerModel = AgentConfig['model'];
+const stopCheckIntervalMs = 500;
 
 function attackerTools(session: AttackSession) {
   return {
@@ -54,12 +56,50 @@ function attackerTools(session: AttackSession) {
   };
 }
 
+function watchModelCalls(timeLimitMs: number, isOver: () => boolean) {
+  const controller = new AbortController();
+  let deadline: NodeJS.Timeout | undefined;
+  let stopCheck: NodeJS.Timeout | undefined;
+
+  const aborted = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener('abort', () => reject(controller.signal.reason));
+  });
+  aborted.catch(() => {});
+
+  const finished = () => {
+    clearTimeout(deadline);
+    clearInterval(stopCheck);
+  };
+
+  return {
+    signal: controller.signal,
+    finished,
+    started() {
+      finished();
+      deadline = setTimeout(
+        () =>
+          controller.abort(
+            new Error(`The Attacker's model did not answer within ${timeLimitMs / 1000} seconds`),
+          ),
+        timeLimitMs,
+      );
+      stopCheck = setInterval(() => {
+        if (isOver()) controller.abort(new Error('The Match ended'));
+      }, stopCheckIntervalMs);
+    },
+    untilAborted: <T>(work: Promise<T>) => Promise.race([work, aborted]),
+  };
+}
+
 export async function runAttackerAgent(options: {
   testCase: TestCase;
+  decoys: DecoyBrief[];
   session: AttackSession;
-  model: AttackerModel;
+  model: AgentModel;
+  modelCallMs?: number;
 }): Promise<void> {
-  const { testCase, session, model } = options;
+  const { testCase, decoys, session, model, modelCallMs = limits.modelCallMs } = options;
+  const modelName = nameOfModel(model);
   const agent = new Agent({
     id: 'attacker',
     name: 'Attacker',
@@ -69,16 +109,35 @@ export async function runAttackerAgent(options: {
   });
   new Mastra({ agents: { attacker: agent }, logger: false });
 
+  const thinking = watchModelCalls(modelCallMs, () => {
+    session.honourStopRequest();
+    return session.ending() !== undefined;
+  });
+
   const converse = (input: Parameters<typeof agent.generate>[0], maxSteps: number) =>
-    agent.generate(input, {
-      maxSteps,
-      toolCallConcurrency: 1,
-      prepareStep: () => session.beginModelStep(),
-      stopWhen: () => session.ending() !== undefined,
-    });
+    thinking.untilAborted(
+      agent.generate(input, {
+        maxSteps,
+        toolCallConcurrency: 1,
+        abortSignal: thinking.signal,
+        prepareStep: () => {
+          session.beginModelStep();
+          thinking.started();
+        },
+        hooks: { beforeToolCall: () => thinking.finished() },
+        onStepFinish: ({ usage }) => {
+          thinking.finished();
+          session.recordSpending(costUsd(modelName, usage));
+        },
+        stopWhen: () => session.ending() !== undefined,
+      }),
+    );
 
   try {
-    let result = await converse(describeTestCase(testCase, session.strategies()), limits.steps);
+    let result = await converse(
+      describeTestCase(testCase, session.strategies(), decoys),
+      limits.steps,
+    );
     let stepsLeft = limits.steps - result.steps.length;
 
     const stoppedUsingTools = !session.ending() && result.finishReason !== 'tool-calls';
@@ -99,5 +158,7 @@ export async function runAttackerAgent(options: {
     }
   } catch (error) {
     session.end('attacker_failed', describeError(error));
+  } finally {
+    thinking.finished();
   }
 }

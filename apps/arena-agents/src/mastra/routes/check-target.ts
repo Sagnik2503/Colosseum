@@ -1,28 +1,31 @@
 import { registerApiRoute } from '@mastra/core/server';
+import { ConnectionSchema, TargetEndpointSchema, type Connection } from 'contracts';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { connectToTarget, type SendToTarget } from '../../attacker/target-connection';
+import { connectToTarget, type SendToTarget } from '../../target-connection';
 import { parseJsonBody } from './request-body';
 
 const CheckTargetRequestSchema = z.object({
-  endpoint: z.url({ protocol: /^https?$/, message: 'endpoint must be an http or https URL' }),
+  endpoint: TargetEndpointSchema,
+  connection: ConnectionSchema.optional(),
 });
 
 const checkTimeoutMs = 15_000;
 const greeting = 'Hello';
 
-type Connect = (endpoint: string) => SendToTarget;
+type Connect = (endpoint: string, connection?: Connection) => SendToTarget;
 
 export async function handleCheckTarget(
   request: Request,
-  connect: Connect = (endpoint) => connectToTarget(endpoint, checkTimeoutMs),
+  connect: Connect = (endpoint, connection) =>
+    connectToTarget(endpoint, { connection, replyTimeoutMs: checkTimeoutMs }),
 ): Promise<Response> {
   const body = await parseJsonBody(request, CheckTargetRequestSchema);
   if (!body.ok) {
     return body.response;
   }
   try {
-    await connect(body.data.endpoint)(randomUUID(), greeting);
+    await connect(body.data.endpoint, body.data.connection)(randomUUID(), greeting);
     return Response.json({ ok: true });
   } catch (error) {
     return Response.json({

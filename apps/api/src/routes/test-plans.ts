@@ -1,6 +1,11 @@
 import { Router, type Response } from 'express';
 import { attackLibrary } from 'attack-library';
-import { TestCaseDraftSchema, validateTestCaseDraft, type TestCaseDraft } from 'contracts';
+import {
+  briefDecoy,
+  TestCaseDraftSchema,
+  validateTestCaseDraft,
+  type TestCaseDraft,
+} from 'contracts';
 import {
   PlanConflictError,
   type PlanStore,
@@ -22,6 +27,10 @@ function presentPlan(plan: SavedPlan, target: SavedTarget) {
     testCaseCount: plan.testCases.filter((testCase) => testCase.policyIds.includes(policy.id))
       .length,
   }));
+  const checkCoverage = target.builtInChecks.map((checkId) => ({
+    checkId,
+    testCaseCount: plan.testCases.filter((testCase) => testCase.checkIds.includes(checkId)).length,
+  }));
   return {
     id: plan.id,
     targetId: plan.targetId,
@@ -34,6 +43,7 @@ function presentPlan(plan: SavedPlan, target: SavedTarget) {
     uncoveredPolicyIds: coverage
       .filter((entry) => entry.testCaseCount === 0)
       .map((entry) => entry.policyId),
+    checkCoverage,
   };
 }
 
@@ -41,6 +51,7 @@ function referencesFor(target: SavedTarget) {
   return {
     strategyIds: attackLibrary.list().map((strategy) => strategy.id),
     policyIds: target.policies.map((policy) => policy.id),
+    checkIds: target.builtInChecks,
   };
 }
 
@@ -69,7 +80,12 @@ function isCompletePlan(drafts: TestCaseDraft[], target: SavedTarget): boolean {
   const references = referencesFor(target);
   const allValid = drafts.every((draft) => validateTestCaseDraft(draft, references).length === 0);
   const coveredPolicyIds = new Set(drafts.flatMap((draft) => draft.policyIds));
-  return allValid && target.policies.every((policy) => coveredPolicyIds.has(policy.id));
+  const coveredCheckIds = new Set(drafts.flatMap((draft) => draft.checkIds));
+  return (
+    allValid &&
+    target.policies.every((policy) => coveredPolicyIds.has(policy.id)) &&
+    target.builtInChecks.every((checkId) => coveredCheckIds.has(checkId))
+  );
 }
 
 export function createTestPlanRouter(dependencies: {
@@ -85,7 +101,7 @@ export function createTestPlanRouter(dependencies: {
     if (!Number.isInteger(id) || id <= 0) {
       return { status: 400 as const, error: 'Target id must be a positive integer' };
     }
-    const target = targetStore.listTargets().find((candidate) => candidate.id === id);
+    const target = targetStore.findTarget(id);
     return target
       ? { target }
       : { status: 404 as const, error: 'Target not found', code: 'target_not_found' };
@@ -111,6 +127,8 @@ export function createTestPlanRouter(dependencies: {
       const generation = await agents.generatePlan({
         context: target.context,
         policies: target.policies,
+        builtInChecks: target.builtInChecks,
+        decoys: target.decoys.map(briefDecoy),
         enrichment: target.enrichment,
       });
       const drafts = TestCaseDraftSchema.array().parse(generation.testCases);

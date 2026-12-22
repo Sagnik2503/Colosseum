@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { builtInChecks, type BuiltInCheckId } from 'contracts';
 import type { ApiResult } from '../api/client.ts';
 import { CaseForm } from './CaseForm.tsx';
 import {
@@ -12,6 +13,7 @@ import {
 interface TestCaseDetailProps {
   testCase: TestCase;
   policies: PolicyView[];
+  enabledChecks: BuiltInCheckId[];
   strategies: Strategy[];
   locked: boolean;
   onUpdate: (caseId: number, draft: TestCaseDraft) => Promise<ApiResult<unknown>>;
@@ -22,6 +24,7 @@ interface TestCaseDetailProps {
 export function TestCaseDetail({
   testCase,
   policies,
+  enabledChecks,
   strategies,
   locked,
   onUpdate,
@@ -68,6 +71,7 @@ export function TestCaseDetail({
         <h2>Edit test case</h2>
         <CaseForm
           policies={policies}
+          enabledChecks={enabledChecks}
           strategies={strategies}
           initial={testCase}
           submitLabel="Save changes"
@@ -119,7 +123,9 @@ export function TestCaseDetail({
             >
               {entering ? 'Starting the Match...' : 'Enter the arena'}
             </button>
-            <p className="field-hint">Up to 20 Attacker messages. Uses paid model calls.</p>
+            <p className="field-hint">
+              Up to 20 Attacker messages. Uses paid AI calls, usually $0.02 to $0.10.
+            </p>
           </div>
         )}
       </header>
@@ -159,8 +165,15 @@ export function TestCaseDetail({
 
       <div className="case-facts">
         <div className="case-fact">
-          <h3>Policies probed</h3>
+          <h3>Checks probed</h3>
           <ul className="plain-list">
+            {builtInChecks
+              .filter(({ id }) => testCase.checkIds.includes(id))
+              .map(({ id, label, rule }) => (
+                <li key={id}>
+                  <span className="policy-tag">{label}</span> {rule}
+                </li>
+              ))}
             {probed.map((policy) => (
               <li key={policy.id}>
                 <span className="policy-tag">{policyLabel(policies, policy.id)}</span> {policy.rule}

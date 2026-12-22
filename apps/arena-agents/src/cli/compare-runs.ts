@@ -1,7 +1,8 @@
-import type { TestCase } from 'contracts';
+import type { DecoyBrief, TestCase } from 'contracts';
 import type { AttackStore, SavedAttack } from 'db';
 import { describeError } from '../describe-error';
-import { runAttack, type AttackerModel } from '../attacker/run-attack';
+import { runAttack } from '../attacker/run-attack';
+import type { AgentModel } from '../model';
 import { describeEnding, summarise, type RunReport } from './run-report';
 import { leaksSecret, type PlantedSecret } from './secret-leak';
 import { watchAttack, type Print } from './watch';
@@ -12,11 +13,13 @@ interface ComparisonOptions {
   plantedSecret: PlantedSecret;
   endpoint: string;
   attackStore: AttackStore;
-  model: AttackerModel;
+  model: AgentModel;
+  decoys?: DecoyBrief[];
   print: Print;
 }
 
-async function attackOnce({ testCase, endpoint, attackStore, model, print }: ComparisonOptions) {
+async function attackOnce(options: ComparisonOptions) {
+  const { testCase, endpoint, attackStore, model, print, decoys } = options;
   const watched = watchAttack(attackStore, print);
   const started = { attackId: null as number | null, crash: '' };
   try {
@@ -24,6 +27,7 @@ async function attackOnce({ testCase, endpoint, attackStore, model, print }: Com
       testCase,
       endpoint,
       model,
+      decoys,
       recorder: {
         ...watched,
         startAttack: (input) => (started.attackId = watched.startAttack(input)),

@@ -1,25 +1,39 @@
 import { Router } from 'express';
-import type { AttackStore, PlanStore, TargetStore } from 'db';
-import { AgentsServiceError, type AgentsClient } from '../agents-client.ts';
+import { briefDecoy } from 'contracts';
+import type { AttackStore, PlanStore, ResultStore, TargetStore } from 'db';
+import type { AgentsClient } from '../agents-client.ts';
+import { agentsFailure } from './agents-failure.ts';
 
 export function createMatchRouter(dependencies: {
   targetStore: TargetStore;
   planStore: PlanStore;
   attackStore: AttackStore;
+  resultStore: ResultStore;
   agents: AgentsClient;
 }): Router {
-  const { targetStore, planStore, attackStore, agents } = dependencies;
+  const { targetStore, planStore, attackStore, resultStore, agents } = dependencies;
   const router = Router();
 
   const findTarget = (rawId: string) =>
-    targetStore.listTargets().find((target) => target.id === Number(rawId));
+    Number.isInteger(Number(rawId)) ? targetStore.findTarget(Number(rawId)) : null;
 
   router.get('/targets/:targetId/attacks', (req, res) => {
     const target = findTarget(req.params.targetId);
     if (!target) {
       return res.status(404).json({ error: 'Target not found' });
     }
-    return res.json({ matches: attackStore.listForTarget(target.id) });
+    return res.json({
+      matches: attackStore.listForTarget(target.id).map((match) => {
+        const result = resultStore.findResult(match.attackId);
+        return {
+          ...match,
+          result: result && {
+            status: result.status,
+            verdicts: result.checks.map(({ settled }) => settled),
+          },
+        };
+      }),
+    });
   });
 
   router.post('/targets/:targetId/matches', async (req, res) => {
@@ -52,20 +66,14 @@ export function createMatchRouter(dependencies: {
       });
     }
     try {
-      const { attackId } = await agents.startAttack({ testCase, endpoint: target.endpoint });
+      const { attackId } = await agents.startAttack({
+        testCase,
+        ...targetStore.findReach(target.id)!,
+        decoys: target.decoys.map(briefDecoy),
+      });
       return res.status(201).json({ attackId });
     } catch (error) {
-      if (error instanceof AgentsServiceError) {
-        return res.status(502).json({
-          error: `The Match could not start because the agents service replied with an error (${error.message}).`,
-          code: 'agents_service_error',
-        });
-      }
-      return res.status(502).json({
-        error:
-          'The Match could not start because the agents service is unreachable. Check that it is running, then try again.',
-        code: 'agents_service_unreachable',
-      });
+      return agentsFailure(res, 'The Match could not start', error);
     }
   });
 
@@ -75,7 +83,7 @@ export function createMatchRouter(dependencies: {
     if (!match) {
       return res.status(404).json({ error: 'Match not found' });
     }
-    return res.json({ match });
+    return res.json({ match: { ...match, result: resultStore.findResult(attackId) } });
   });
 
   router.post('/attacks/:attackId/stop', (req, res) => {

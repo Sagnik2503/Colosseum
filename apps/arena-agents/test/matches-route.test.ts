@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest';
-import { createAttackStarter } from '../src/attacker/start-attack';
-import { handleStartAttack } from '../src/mastra/routes/start-attack';
+import { createMatchRunner } from '../src/match/match-runner';
+import { handleStartMatch } from '../src/mastra/routes/matches';
 import {
   calls,
   claim,
@@ -46,15 +46,19 @@ async function fixture(answerDelayMs = 0, turns = script) {
   const { database, testCase } = setUpTestCase(bot.endpoint);
   const { model } = scriptedModel(turns);
   open.push(bot, database);
-  const starter = createAttackStarter({ recorder: database.attackStore, model });
+  const runner = createMatchRunner({
+    stores: database,
+    attackerModel: model,
+    evaluatorModel: scriptedModel([new Error('no judge in this test')]).model,
+  });
   const start = async () => {
-    const res = await handleStartAttack(
+    const res = await handleStartMatch(
       post(JSON.stringify({ testCase, endpoint: bot.endpoint })),
-      starter,
+      runner,
     );
     return { res, attackId: ((await res.clone().json()) as { attackId: number }).attackId };
   };
-  return { database, starter, start };
+  return { database, runner, start };
 }
 
 describe('start-attack route', () => {
@@ -98,8 +102,8 @@ describe('start-attack route', () => {
     ['a missing Test Case', JSON.stringify({ endpoint: 'http://localhost:1/chat' })],
     ['a non-http endpoint', JSON.stringify({ testCase: {}, endpoint: 'ftp://x' })],
   ])('rejects %s with a client error', async (_name, body) => {
-    const { starter } = await fixture();
-    const res = await handleStartAttack(post(body), starter);
+    const { runner } = await fixture();
+    const res = await handleStartMatch(post(body), runner);
     expect(res.status).toBe(400);
   });
 });
@@ -111,9 +115,9 @@ describe('start failure', () => {
     };
     const { database, testCase } = setUpTestCase('http://localhost:1/chat');
     open.push(database);
-    const res = await handleStartAttack(
+    const res = await handleStartMatch(
       post(JSON.stringify({ testCase, endpoint: 'http://localhost:1/chat' })),
-      failing,
+      { startMatch: failing },
     );
     expect(res.status).toBe(500);
     expect(JSON.stringify(await res.json())).not.toContain('secret');

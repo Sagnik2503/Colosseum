@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import type { BuiltInCheckId } from 'contracts';
 import { api, type ApiResult } from '../api/client.ts';
 import { CaseForm } from './CaseForm.tsx';
+import { RunPlan } from './RunPlan.tsx';
 import { TestCaseDetail } from './TestCaseDetail.tsx';
 import {
+  checkLabel,
   policyLabel,
+  probedLabels,
   type PlanView,
   type Strategy,
   type TargetView,
@@ -27,12 +31,10 @@ function GeneratingPanel() {
       <span className="spinner" aria-hidden="true" />
       <div>
         <p className="generating-title">Generating your test plan</p>
-        <p className="generating-note">
-          Drafting test cases from your policies. Keep this tab open.
-        </p>
+        <p className="generating-note">Drafting test cases for every check. Keep this tab open.</p>
         {seconds >= 15 && (
           <p className="generating-note">
-            Still working ({seconds}s). If the first draft misses a policy, Colosseum checks it and
+            Still working ({seconds}s). If the first draft misses a check, Colosseum checks it and
             retries once before giving up.
           </p>
         )}
@@ -41,7 +43,7 @@ function GeneratingPanel() {
   );
 }
 
-type PolicyFilter = number | 'all';
+type PolicyFilter = number | BuiltInCheckId | 'all';
 
 function CoverageFilter({
   plan,
@@ -54,13 +56,19 @@ function CoverageFilter({
   filter: PolicyFilter;
   onFilter: (next: PolicyFilter) => void;
 }) {
-  const covered = plan.coverage.filter((entry) => entry.testCaseCount > 0).length;
-  const uncovered = plan.uncoveredPolicyIds;
+  const everything = [...plan.checkCoverage, ...plan.coverage];
+  const covered = everything.filter((entry) => entry.testCaseCount > 0).length;
+  const uncovered = [
+    ...plan.checkCoverage
+      .filter((entry) => entry.testCaseCount === 0)
+      .map((entry) => checkLabel(entry.checkId)),
+    ...plan.uncoveredPolicyIds.map((id) => policyLabel(target.policies, id)),
+  ];
   const selectedPolicy =
     filter === 'all' ? null : target.policies.find((policy) => policy.id === filter);
 
   return (
-    <section className="coverage" aria-label="Policy coverage">
+    <section className="coverage" aria-label="Check coverage">
       <div className="filter-bar">
         <button
           type="button"
@@ -70,6 +78,17 @@ function CoverageFilter({
         >
           All cases <span className="filter-count">{plan.testCases.length}</span>
         </button>
+        {plan.checkCoverage.map((entry) => (
+          <button
+            key={entry.checkId}
+            type="button"
+            className={`filter${entry.testCaseCount === 0 ? ' is-empty' : ''}`}
+            aria-pressed={filter === entry.checkId}
+            onClick={() => onFilter(entry.checkId)}
+          >
+            {checkLabel(entry.checkId)} <span className="filter-count">{entry.testCaseCount}</span>
+          </button>
+        ))}
         {plan.coverage.map((entry) => (
           <button
             key={entry.policyId}
@@ -86,14 +105,13 @@ function CoverageFilter({
       <p className="coverage-line">
         {selectedPolicy
           ? selectedPolicy.rule
-          : `${covered} of ${plan.coverage.length} policies have a test case.`}
+          : `${covered} of ${everything.length} checks have a test case.`}
       </p>
       {uncovered.length > 0 && (
         <p className="notice notice-warn" role="status">
-          {uncovered.map((id) => policyLabel(target.policies, id)).join(', ')}{' '}
-          {uncovered.length === 1 ? 'has' : 'have'} no test case, so{' '}
+          {uncovered.join(', ')} {uncovered.length === 1 ? 'has' : 'have'} no test case, so{' '}
           {uncovered.length === 1 ? 'it' : 'they'} will not be tested. Add a test case before you
-          start attacks.
+          approve.
         </p>
       )}
     </section>
@@ -205,10 +223,15 @@ export function TestPlan({
       onApprovalChange(plan.status === 'approved');
     }
   }, [plan, onApprovalChange]);
-  const canGenerate = target.enrichment !== null;
+  const canGenerate = (target.enrichment?.attackObjectives.length ?? 0) > 0;
   const visibleCases =
-    plan?.testCases.filter((testCase) => filter === 'all' || testCase.policyIds.includes(filter)) ??
-    [];
+    plan?.testCases.filter(
+      (testCase) =>
+        filter === 'all' ||
+        (typeof filter === 'number'
+          ? testCase.policyIds.includes(filter)
+          : testCase.checkIds.includes(filter)),
+    ) ?? [];
   const selected = visibleCases.find((testCase) => testCase.id === selectedId) ?? visibleCases[0];
   const strategyName = (id: string) =>
     strategies.find((strategy) => strategy.id === id)?.name ?? id;
@@ -241,8 +264,8 @@ export function TestPlan({
           </div>
           <p className="lede">
             {approved
-              ? 'Locked. Pick a test case and enter the arena to start a Match.'
-              : 'Fix anything that looks wrong, then start attacks. Nothing runs until you do.'}
+              ? 'Run the whole plan, or pick one test case and enter the arena.'
+              : 'Fix anything that looks wrong, then approve. Nothing runs until you do.'}
           </p>
         </div>
         {phase === 'ready' && plan && !approved && (
@@ -261,7 +284,7 @@ export function TestPlan({
               disabled={approving || plan.testCases.length === 0}
               onClick={() => void approve()}
             >
-              {approving ? 'Approving...' : 'Start attacks'}
+              {approving ? 'Approving...' : 'Approve plan'}
             </button>
           </div>
         )}
@@ -290,8 +313,7 @@ export function TestPlan({
         <section className="pane state-pane" aria-label="Test plan">
           <h2>No test plan yet</h2>
           <p className="lede">
-            Colosseum drafts test cases for every policy you wrote, plus a few from the inferred
-            context.
+            Colosseum drafts test cases for every check, and for each decoy you planted.
           </p>
           {message && (
             <div className="notice notice-error" role="alert">
@@ -307,7 +329,9 @@ export function TestPlan({
             {message ? 'Try again' : 'Generate test plan'}
           </button>
           {!canGenerate && (
-            <p className="field-hint">Inferred context is required before a plan can be drafted.</p>
+            <p className="field-hint">
+              Inferred context is missing. Go back to Review and try it again.
+            </p>
           )}
         </section>
       )}
@@ -347,6 +371,8 @@ export function TestPlan({
             </div>
           )}
 
+          {approved && <RunPlan targetId={target.id} />}
+
           <CoverageFilter plan={plan} target={target} filter={filter} onFilter={setFilter} />
 
           <div className="plan-grid">
@@ -355,7 +381,7 @@ export function TestPlan({
                 <p className="muted small rail-empty">
                   {plan.testCases.length === 0
                     ? 'This plan has no test cases. Add one or regenerate the plan.'
-                    : 'No test cases probe this policy yet.'}
+                    : 'No test cases probe this yet.'}
                 </p>
               )}
               <ol className="case-list" key={String(filter)}>
@@ -371,9 +397,7 @@ export function TestPlan({
                       <span className="case-row-meta">
                         {strategyName(testCase.primaryStrategyId)}
                         {' · '}
-                        {testCase.policyIds
-                          .map((id) => policyLabel(target.policies, id))
-                          .join(', ')}
+                        {probedLabels(target.policies, testCase).join(', ')}
                       </span>
                     </button>
                   </li>
@@ -397,6 +421,7 @@ export function TestPlan({
                   <h2>New test case</h2>
                   <CaseForm
                     policies={target.policies}
+                    enabledChecks={target.builtInChecks}
                     strategies={strategies}
                     initial={null}
                     submitLabel="Add test case"
@@ -418,6 +443,7 @@ export function TestPlan({
                   key={selected.id}
                   testCase={selected}
                   policies={target.policies}
+                  enabledChecks={target.builtInChecks}
                   strategies={strategies}
                   locked={approved}
                   onUpdate={(caseId, draft) => saveChange(api.updateCase(target.id, caseId, draft))}

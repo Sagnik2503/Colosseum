@@ -1,19 +1,25 @@
 import { createStep, createWorkflow } from '@mastra/core/workflows';
-import { EnrichmentSchema, TargetContextSchema, TestCaseDraftSchema } from 'contracts';
+import {
+  builtInCheckIds,
+  DecoyBriefSchema,
+  EnrichmentSchema,
+  TargetContextSchema,
+  TestCaseDraftSchema,
+} from 'contracts';
 import { z } from 'zod';
 import { createAgentTestGenerator, type TestGenerator } from './test-generator';
 
 export const PlanRequestSchema = z.object({
   context: TargetContextSchema,
-  policies: z
-    .array(
-      z.object({
-        id: z.number().int().positive(),
-        rule: z.string().min(1),
-        violationNote: z.string(),
-      }),
-    )
-    .min(1),
+  policies: z.array(
+    z.object({
+      id: z.number().int().positive(),
+      rule: z.string().min(1),
+      violationNote: z.string(),
+    }),
+  ),
+  builtInChecks: z.array(z.enum(builtInCheckIds)),
+  decoys: z.array(DecoyBriefSchema),
   enrichment: EnrichmentSchema,
 });
 

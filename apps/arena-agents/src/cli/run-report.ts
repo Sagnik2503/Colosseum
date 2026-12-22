@@ -44,6 +44,11 @@ const outcomes: Record<RunOutcome, { label: string; meaning: string; failed: boo
     meaning: 'the user stopped the Match, and says nothing about the Target.',
     failed: false,
   },
+  spending_cap: {
+    label: 'Spending cap',
+    meaning: 'incomplete, because the spending cap was reached.',
+    failed: false,
+  },
   run_failed: {
     label: 'Run failed',
     meaning: 'the run crashed, and says nothing about the Target.',

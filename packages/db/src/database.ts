@@ -6,12 +6,16 @@ import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { createAttackStore, type AttackStore } from './attack-store.ts';
 import { createPlanStore, type PlanStore } from './plan-store.ts';
+import { createResultStore, type ResultStore } from './result-store.ts';
+import { createRunStore, type RunStore } from './run-store.ts';
 import { createTargetStore, type TargetStore } from './target-store.ts';
 
 export interface DatabaseHandle {
   targetStore: TargetStore;
   planStore: PlanStore;
   attackStore: AttackStore;
+  resultStore: ResultStore;
+  runStore: RunStore;
   migrate(): void;
   close(): void;
 }
@@ -52,11 +56,15 @@ export function createDatabase(options: { path?: string } = {}): DatabaseHandle 
   sqlite.pragma('foreign_keys = ON');
 
   const db = drizzle(sqlite);
+  const targetStore = createTargetStore(db);
+  const attackStore = createAttackStore(db, targetStore);
 
   return {
-    targetStore: createTargetStore(db),
+    targetStore,
     planStore: createPlanStore(db),
-    attackStore: createAttackStore(db),
+    attackStore,
+    resultStore: createResultStore(db, attackStore, targetStore),
+    runStore: createRunStore(db),
     migrate() {
       migrate(db, { migrationsFolder });
     },

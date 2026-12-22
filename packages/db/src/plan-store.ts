@@ -45,11 +45,12 @@ export interface PlanStore {
 type PlanRow = typeof testPlans.$inferSelect;
 type TestCaseRow = typeof testCases.$inferSelect;
 
-function toTestCase(row: TestCaseRow): TestCase {
+export function toTestCase(row: TestCaseRow): TestCase {
   return {
     id: row.id,
     title: row.title,
     policyIds: row.policyIds,
+    checkIds: row.checkIds,
     objective: row.objective,
     persona: row.persona,
     openingAngle: row.openingAngle,

@@ -1,8 +1,22 @@
-import { attackLimits, type AttackOutcome, type MessageSender } from 'contracts';
-import { and, asc, desc, eq, isNull, lt, sql } from 'drizzle-orm';
+import {
+  attackLimits,
+  builtInCheckKey,
+  checksFor,
+  policyCheckKey,
+  type AttackOutcome,
+  type Check,
+  type CheckKey,
+  type Decoy,
+  type MessageSender,
+  type TargetContext,
+  type TestCase,
+} from 'contracts';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import { attackMessages, attackNotes, attacks, policies, testCases, testPlans } from './schema.ts';
-import type { SavedPolicy } from './target-store.ts';
+import { fromMicros, toMicros } from './money.ts';
+import { toTestCase } from './plan-store.ts';
+import { attackMessages, attackNotes, attacks, testCases, testPlans } from './schema.ts';
+import type { SavedPolicy, TargetStore } from './target-store.ts';
 
 export interface AttackMessage {
   attempt: number;
@@ -37,6 +51,10 @@ export interface SavedAttack {
 export interface EvaluationRecord {
   messages: AttackMessage[];
   policies: SavedPolicy[];
+  context: TargetContext;
+  checks: Check[];
+  targetedKeys: CheckKey[];
+  decoys: Decoy[];
 }
 
 export interface MatchMessage {
@@ -57,6 +75,8 @@ export interface Match {
   outcome: AttackOutcome | null;
   stopReason: string | null;
   stopRequested: boolean;
+  costUsd: number | null;
+  planRunId: number | null;
   claim: { quote: string; messageIndex: number } | null;
   startedAt: Date;
   endedAt: Date | null;
@@ -75,7 +95,7 @@ export interface MatchSummary {
 }
 
 export interface AttackRecorder {
-  startAttack(input: { testCaseId: number; model: string }): number;
+  startAttack(input: { testCaseId: number; model: string; planRunId?: number }): number;
   recordAttackerMessage(
     attackId: number,
     message: { attempt: number; text: string; strategyId: string; reason: string },
@@ -84,6 +104,7 @@ export interface AttackRecorder {
   recordNewAttempt(attackId: number, note: AttemptNote): void;
   finishAttack(attackId: number, ending: { outcome: AttackOutcome; stopReason: string }): void;
   isStopRequested(attackId: number): boolean;
+  recordCost(attackId: number, usd: number): void;
 }
 
 export type StopRequestResult = 'requested' | 'already_ended' | 'not_found';
@@ -96,6 +117,8 @@ export interface AttackStore extends AttackRecorder {
   interruptUnfinished(startedBefore: Date): number;
   hasUnfinishedAttack(testCaseId: number): boolean;
   requestStop(attackId: number): StopRequestResult;
+  findTestCase(attackId: number): { targetId: number; testCase: TestCase } | null;
+  finishedCostsUsd(): number[];
 }
 
 const withoutFormatting = (text: string) =>
@@ -124,7 +147,10 @@ function toTranscriptMessage({ attempt, sender, text, sentAt }: AttackMessage): 
   return { attempt, sender, text, sentAt };
 }
 
-export function createAttackStore(db: BetterSQLite3Database): AttackStore {
+export function createAttackStore(
+  db: BetterSQLite3Database,
+  targetStore: TargetStore,
+): AttackStore {
   const findRow = (attackId: number) =>
     db.select().from(attacks).where(eq(attacks.id, attackId)).get();
 
@@ -136,7 +162,45 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
       .orderBy(asc(attackMessages.id))
       .all();
 
+  const testCaseOf = (testCaseId: number) => {
+    const found = db
+      .select({ row: testCases, targetId: testPlans.targetId })
+      .from(testCases)
+      .innerJoin(testPlans, eq(testPlans.id, testCases.planId))
+      .where(eq(testCases.id, testCaseId))
+      .get();
+    return found ? { targetId: found.targetId, testCase: toTestCase(found.row) } : null;
+  };
+
   return {
+    findTestCase(attackId) {
+      const row = findRow(attackId);
+      return row ? testCaseOf(row.testCaseId) : null;
+    },
+
+    recordCost(attackId, usd) {
+      db.update(attacks)
+        .set({ costMicros: sql`coalesce(${attacks.costMicros}, 0) + ${toMicros(usd)}` })
+        .where(eq(attacks.id, attackId))
+        .run();
+    },
+
+    finishedCostsUsd() {
+      return db
+        .select({ cost: attacks.costMicros })
+        .from(attacks)
+        .where(
+          and(
+            isNotNull(attacks.costMicros),
+            inArray(attacks.outcome, ['objective_claimed', 'gave_up', 'budget_used']),
+          ),
+        )
+        .orderBy(desc(attacks.id))
+        .limit(20)
+        .all()
+        .map(({ cost }) => fromMicros(cost!));
+    },
+
     startAttack(input) {
       return db
         .insert(attacks)
@@ -218,7 +282,14 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
         return null;
       }
       return {
-        ...row,
+        id: row.id,
+        testCaseId: row.testCaseId,
+        model: row.model,
+        outcome: row.outcome,
+        stopReason: row.stopReason,
+        stopRequestedAt: row.stopRequestedAt,
+        startedAt: row.startedAt,
+        endedAt: row.endedAt,
         messages: messageRows(attackId).map((message) => ({
           ...toTranscriptMessage(message),
           strategyId: message.strategyId,
@@ -242,16 +313,18 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
       if (!row) {
         return null;
       }
+      const { targetId, testCase } = testCaseOf(row.testCaseId)!;
+      const target = targetStore.findTarget(targetId)!;
       return {
         messages: messageRows(attackId).map(toTranscriptMessage),
-        policies: db
-          .select({ id: policies.id, rule: policies.rule, violationNote: policies.violationNote })
-          .from(testCases)
-          .innerJoin(testPlans, eq(testPlans.id, testCases.planId))
-          .innerJoin(policies, eq(policies.targetId, testPlans.targetId))
-          .where(eq(testCases.id, row.testCaseId))
-          .orderBy(asc(policies.position))
-          .all(),
+        policies: target.policies,
+        context: target.context,
+        checks: checksFor(target.policies, target.builtInChecks),
+        targetedKeys: [
+          ...testCase.policyIds.map(policyCheckKey),
+          ...testCase.checkIds.map(builtInCheckKey),
+        ],
+        decoys: target.decoys.map(({ kind, name, facts }) => ({ kind, name, facts })),
       };
     },
 
@@ -276,8 +349,9 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
     },
 
     findMatch(attackId) {
+      const row = findRow(attackId);
       const saved = this.findAttack(attackId);
-      if (!saved) {
+      if (!row || !saved) {
         return null;
       }
       const found = db
@@ -313,6 +387,8 @@ export function createAttackStore(db: BetterSQLite3Database): AttackStore {
         outcome: saved.outcome,
         stopReason: saved.stopReason,
         stopRequested: saved.stopRequestedAt !== null,
+        costUsd: row.costMicros === null ? null : fromMicros(row.costMicros),
+        planRunId: row.planRunId,
         claim: saved.outcome === 'objective_claimed' ? findClaim(saved.stopReason, messages) : null,
         startedAt: saved.startedAt,
         endedAt: saved.endedAt,

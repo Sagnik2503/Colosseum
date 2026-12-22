@@ -1,8 +1,7 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { limits } from '../src/attacker/limits';
-import { connectToTarget } from '../src/attacker/target-connection';
+import { connectToTarget, maxReplyBytes } from '../src/target-connection';
 import { handleCheckTarget } from '../src/mastra/routes/check-target';
 
 function post(body: string) {
@@ -89,7 +88,7 @@ describe('check-target route', () => {
   });
 
   test('explains a reply that is too large', async () => {
-    respond = (res) => res.end(JSON.stringify({ reply: 'x'.repeat(limits.replyBytes) }));
+    respond = (res) => res.end(JSON.stringify({ reply: 'x'.repeat(maxReplyBytes) }));
     const result = await check();
     expect(result.ok).toBe(false);
     expect(result.reason).toContain('larger than');
@@ -97,7 +96,7 @@ describe('check-target route', () => {
 
   test('explains a timeout', async () => {
     respond = () => {};
-    const result = await check(endpoint, (url) => connectToTarget(url, 100));
+    const result = await check(endpoint, (url) => connectToTarget(url, { replyTimeoutMs: 100 }));
     expect(result.ok).toBe(false);
     expect(result.reason).toContain('did not reply within');
   });
