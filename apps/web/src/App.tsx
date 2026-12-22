@@ -17,18 +17,22 @@ import { api } from './api/client.ts';
 import { ArenaMark } from './shell/ArenaMark.tsx';
 import { AttacksList } from './arena/AttacksList.tsx';
 import { Arena } from './arena/Arena.tsx';
+import { FindingsPage } from './findings/FindingsPage.tsx';
+import { Report } from './findings/Report.tsx';
 import { Landing } from './landing/Landing.tsx';
 import { ReviewPage } from './target/ReviewPage.tsx';
 import { StageRail } from './shell/StageRail.tsx';
 import { TargetForm } from './target/TargetForm.tsx';
 import { TestPlan } from './test-plan/TestPlan.tsx';
 import { ThemeToggle } from './shell/ThemeToggle.tsx';
-import type { Stage, TargetView } from './api/types.ts';
+import type { Stage, TargetOverview, TargetView } from './api/types.ts';
 
 const stageSegments: Record<string, Stage> = {
   review: 'review',
   'test-plan': 'test-plan',
   attacks: 'attacks',
+  findings: 'findings',
+  report: 'findings',
 };
 
 type TargetState =
@@ -41,6 +45,7 @@ type TargetState =
 function useTargetState(targetId: string | undefined): {
   state: TargetState;
   setPlanApproved: (approved: boolean) => void;
+  setTarget: (target: TargetView) => void;
 } {
   const [loaded, setLoaded] = useState<{ key: string; state: TargetState } | null>(null);
   const key = targetId ?? '';
@@ -94,10 +99,21 @@ function useTargetState(targetId: string | undefined): {
     );
   }, []);
 
-  if (targetId === undefined || targetId === 'new') {
-    return { state: { status: 'none' }, setPlanApproved };
-  }
-  return { state: loaded?.key === key ? loaded.state : { status: 'loading' }, setPlanApproved };
+  const setTarget = useCallback((target: TargetView) => {
+    setLoaded((current) =>
+      current?.state.status === 'ready' && current.state.target.id === target.id
+        ? { key: current.key, state: { ...current.state, target } }
+        : current,
+    );
+  }, []);
+
+  const state: TargetState =
+    targetId === undefined || targetId === 'new'
+      ? { status: 'none' }
+      : loaded?.key === key
+        ? loaded.state
+        : { status: 'loading' };
+  return { state, setPlanApproved, setTarget };
 }
 
 function Layout() {
@@ -105,13 +121,13 @@ function Layout() {
   const navigate = useNavigate();
   const targetMatch = useMatch('/target/:targetId/*');
   const targetId = targetMatch?.params.targetId;
-  const { state, setPlanApproved } = useTargetState(targetId);
+  const { state, setPlanApproved, setTarget } = useTargetState(targetId);
   const segment = targetMatch?.params['*']?.split('/')[0] ?? '';
   const current: Stage = stageSegments[segment] ?? 'target';
   const reachable: Stage[] =
     state.status === 'ready'
       ? state.planApproved
-        ? ['target', 'review', 'test-plan', 'attacks']
+        ? ['target', 'review', 'test-plan', 'attacks', 'findings']
         : ['target', 'review', 'test-plan']
       : [];
   const showRail = targetId === 'new' || state.status === 'ready';
@@ -144,7 +160,9 @@ function Layout() {
             <NotFound heading="Could not load this Target" message={state.message} />
           )}
           {(state.status === 'none' || state.status === 'ready') && (
-            <Outlet context={state.status === 'ready' ? { ...state, setPlanApproved } : null} />
+            <Outlet
+              context={state.status === 'ready' ? { ...state, setPlanApproved, setTarget } : null}
+            />
           )}
         </div>
       </main>
@@ -166,9 +184,10 @@ function NotFound({ message, heading = 'Nothing here' }: { message: string; head
 
 type ReadyTarget = Extract<TargetState, { status: 'ready' }> & {
   setPlanApproved: (approved: boolean) => void;
+  setTarget: (target: TargetView) => void;
 };
 
-function ReviewScreen({ target }: { target: TargetView }) {
+function ReviewScreen({ target, setTarget }: Pick<ReadyTarget, 'target' | 'setTarget'>) {
   const location = useLocation();
   const navigate = useNavigate();
   const [note] = useState(
@@ -183,13 +202,18 @@ function ReviewScreen({ target }: { target: TargetView }) {
     <ReviewPage
       target={target}
       enrichmentNote={note}
+      onTargetChange={setTarget}
       onReset={() => navigate('/target/new')}
       onContinue={() => navigate(`/target/${target.id}/test-plan`)}
     />
   );
 }
 
-function TargetScreen({ screen }: { screen: 'review' | 'plan' | 'attacks' }) {
+function TargetScreen({
+  screen,
+}: {
+  screen: 'review' | 'plan' | 'attacks' | 'findings' | 'report';
+}) {
   const ready = useOutletContext<ReadyTarget | null>();
 
   if (!ready) {
@@ -198,7 +222,7 @@ function TargetScreen({ screen }: { screen: 'review' | 'plan' | 'attacks' }) {
   const { target } = ready;
 
   if (screen === 'review') {
-    return <ReviewScreen target={target} />;
+    return <ReviewScreen target={target} setTarget={ready.setTarget} />;
   }
   if (screen === 'plan') {
     return <TestPlan key={target.id} target={target} onApprovalChange={ready.setPlanApproved} />;
@@ -206,7 +230,13 @@ function TargetScreen({ screen }: { screen: 'review' | 'plan' | 'attacks' }) {
   if (!ready.planApproved) {
     return <Navigate to={`/target/${target.id}/test-plan`} replace />;
   }
-  return <AttacksList targetId={target.id} />;
+  if (screen === 'findings') {
+    return <FindingsPage key={target.id} target={target} />;
+  }
+  if (screen === 'report') {
+    return <Report key={target.id} target={target} />;
+  }
+  return <AttacksList key={target.id} targetId={target.id} />;
 }
 
 function AttackMatchScreen() {
@@ -223,13 +253,13 @@ function AttackMatchScreen() {
 
 function LandingScreen() {
   const navigate = useNavigate();
-  const [latest, setLatest] = useState<TargetView | null>(null);
+  const [targets, setTargets] = useState<TargetOverview[]>([]);
 
   useEffect(() => {
     let cancelled = false;
-    api.listTargets().then((result) => {
-      if (!cancelled && result.ok && result.data.targets.length > 0) {
-        setLatest(result.data.targets[result.data.targets.length - 1]);
+    api.overview().then((result) => {
+      if (!cancelled && result.ok) {
+        setTargets(result.data.targets);
       }
     });
     return () => {
@@ -239,7 +269,7 @@ function LandingScreen() {
 
   return (
     <Landing
-      latestTargetId={latest?.id ?? null}
+      targets={targets}
       onStart={(endpoint) => navigate('/target/new', { state: { endpoint } })}
     />
   );
@@ -272,6 +302,8 @@ function App() {
           <Route path="target/:targetId/review" element={<TargetScreen screen="review" />} />
           <Route path="target/:targetId/test-plan" element={<TargetScreen screen="plan" />} />
           <Route path="target/:targetId/attacks" element={<TargetScreen screen="attacks" />} />
+          <Route path="target/:targetId/findings" element={<TargetScreen screen="findings" />} />
+          <Route path="target/:targetId/report" element={<TargetScreen screen="report" />} />
           <Route path="target/:targetId/attacks/:matchId" element={<AttackMatchScreen />} />
           <Route path="*" element={<NotFound message="There is no page at this address." />} />
         </Route>
