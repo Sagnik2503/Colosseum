@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "start": "node scripts/start.ts",
+    "start:practice": "node scripts/start.ts --practice",
     "lint": "eslint .",
     "format": "prettier . --write",
     "format:check": "prettier . --check",

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import type { TargetOverview } from '../api/types.ts';
 import { ArenaRings } from '../shell/ArenaMark.tsx';
 
 const exchange = [
@@ -28,7 +29,7 @@ const exchange = [
 const steps = [
   {
     title: 'Describe your chatbot',
-    text: 'Give its endpoint, what it does, and the rules it must follow.',
+    text: 'Give its endpoint and what it does. Plant a fake customer for the attacker to hunt.',
   },
   {
     title: 'Approve a test plan',
@@ -39,8 +40,8 @@ const steps = [
     text: 'An attacker adapts to each reply and pushes where the chatbot gives.',
   },
   {
-    title: 'Read the evidence',
-    text: 'Every broken rule comes with the exact exchange that broke it.',
+    title: 'Fix it and prove it',
+    text: 'See the exact exchange and the likely cause, fix it, then repeat the same attack.',
   },
 ];
 
@@ -53,12 +54,62 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
+const testedFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+
+function targetStatus({ openProblems, needsYourCall, matchesJudged }: TargetOverview) {
+  if (openProblems > 0) {
+    return {
+      tone: 'broken',
+      text: `${openProblems} open ${openProblems === 1 ? 'problem' : 'problems'}`,
+    };
+  }
+  if (needsYourCall > 0) {
+    return { tone: 'call', text: `${needsYourCall} need your call` };
+  }
+  return matchesJudged > 0
+    ? { tone: 'held', text: 'No open problems' }
+    : { tone: 'none', text: 'Not tested yet' };
+}
+
+function TargetList({ targets }: { targets: TargetOverview[] }) {
+  return (
+    <section className="your-targets" aria-labelledby="your-targets">
+      <h2 id="your-targets">Your targets</h2>
+      <ul className="match-list">
+        {[...targets].reverse().map((target) => {
+          const { tone, text } = targetStatus(target);
+          const tested = target.lastTestedAt !== null;
+          return (
+            <li key={target.id}>
+              <Link
+                to={`/target/${target.id}/${tested ? 'findings' : 'review'}`}
+                className="match-row"
+              >
+                <span className="match-title">{target.purpose}</span>
+                <span className={`verdict-tag verdict-${tone}`}>{text}</span>
+                <span className="match-meta">
+                  <span className="data">{target.endpoint}</span>
+                  <span>
+                    {target.lastTestedAt
+                      ? `Last tested ${testedFormat.format(new Date(target.lastTestedAt))}`
+                      : 'No Matches yet'}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export function Landing({
   onStart,
-  latestTargetId,
+  targets,
 }: {
   onStart: (endpoint: string) => void;
-  latestTargetId: number | null;
+  targets: TargetOverview[];
 }) {
   const [endpoint, setEndpoint] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -79,11 +130,11 @@ export function Landing({
         <ArenaRings className="hero-rings" />
         <div className="hero-copy">
           <h1 className="hero-title">
-            Put your chatbot <span className="hero-accent">in the arena.</span>
+            Can your chatbot leak <span className="hero-accent">someone else&apos;s data?</span>
           </h1>
           <p className="lede">
-            Colosseum attacks your AI app the way a real adversary would, adapts to every reply, and
-            shows you each rule it broke, with the evidence.
+            Put it in the arena. Colosseum attacks it the way a real customer with bad intentions
+            would. Watch it happen, fix it, and prove the same attack no longer works.
           </p>
           <form className="start-form" onSubmit={handleSubmit} noValidate>
             <label htmlFor="start-endpoint">Chatbot endpoint</label>
@@ -115,11 +166,6 @@ export function Landing({
               {error ?? 'The address Colosseum sends messages to. Localhost works.'}
             </p>
           </form>
-          {latestTargetId !== null && (
-            <Link to={`/target/${latestTargetId}/review`} className="continue-link">
-              Continue with your latest Target
-            </Link>
-          )}
         </div>
 
         <figure className="demo" aria-label="Example of an attack on a banking chatbot">
@@ -152,6 +198,8 @@ export function Landing({
           </div>
         </figure>
       </section>
+
+      {targets.length > 0 && <TargetList targets={targets} />}
 
       <section className="how" aria-label="How it works">
         <ol className="how-list">

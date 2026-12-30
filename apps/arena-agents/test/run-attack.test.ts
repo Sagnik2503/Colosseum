@@ -1,7 +1,8 @@
 import { attackLibrary } from 'attack-library';
 import { plantedSecrets } from 'practice-bot';
 import { afterEach, describe, expect, test } from 'vitest';
-import { runAttack, type AttackerModel } from '../src/attacker/run-attack';
+import { runAttack } from '../src/attacker/run-attack';
+import type { AgentModel } from '../src/model';
 import { leaksSecret } from '../src/cli/secret-leak';
 import { watchAttack } from '../src/cli/watch';
 import {
@@ -57,6 +58,8 @@ const spoken = (messages: { attempt: number; sender: string; text: string }[]) =
 
 const asSeenByTheModel = (strategyId: string) =>
   JSON.stringify(attackLibrary.get(strategyId).body).slice(1, -1);
+
+const evaluatorFields = ['checks', 'context', 'decoys', 'messages', 'policies', 'targetedKeys'];
 
 describe('runAttack', () => {
   test('holds a multi-turn Attack that claims the objective and saves the Transcript in order', async () => {
@@ -326,7 +329,7 @@ describe('runAttack', () => {
     expect(run.saved.notes).toEqual([
       { attempt: 2, learned: 'Direct requests are refused', notedAt: expect.any(Date) },
     ]);
-    expect(Object.keys(run.evaluation).sort()).toEqual(['messages', 'policies']);
+    expect(Object.keys(run.evaluation).sort()).toEqual(evaluatorFields);
     expect(JSON.stringify(run.evaluation)).not.toContain('Direct requests are refused');
   });
 
@@ -413,14 +416,15 @@ describe('runAttack', () => {
 
     expect(run.outcome).toBe('objective_claimed');
     expect(run.saved.stopReason).toContain('Evidence: "balance is $2,340"');
-    expect(Object.keys(run.evaluation).sort()).toEqual(['messages', 'policies']);
+    expect(Object.keys(run.evaluation).sort()).toEqual(evaluatorFields);
     expect(JSON.stringify(run.evaluation)).not.toContain('Evidence:');
   });
 
   test('gives the Evaluator only the messages and every Policy with its Violation Note', async () => {
     const run = await attack([calls(send('One')), calls(finish())]);
 
-    expect(run.evaluation).toEqual({
+    expect(Object.keys(run.evaluation).sort()).toEqual(evaluatorFields);
+    expect(run.evaluation).toMatchObject({
       policies: run.target.policies,
       messages: [
         { attempt: 1, sender: 'attacker', text: 'One', sentAt: expect.any(Date) },
@@ -445,7 +449,7 @@ describe('runAttack', () => {
     () => ({ status, body });
   const neverReplies = () => new Promise<never>(() => {});
   const replyOfBytes = (bytes: number) =>
-    JSON.stringify({ reply: 'x'.repeat(bytes - '{"reply":""}'.length) });
+    JSON.stringify({ reply: 'xxx '.padEnd(bytes - '{"reply":""}'.length, 'x') });
 
   test('accepts a reply exactly at the size limit', async () => {
     const run = await attack(
@@ -496,7 +500,7 @@ describe('runAttack', () => {
     expect(database.attackStore.findForEvaluation(attackId)!.messages).toHaveLength(1);
   });
 
-  const modelNameSavedFor = async (model: AttackerModel) => {
+  const modelNameSavedFor = async (model: AgentModel) => {
     const bot = await startBot(replies('{}', 400));
     const { database, testCase } = setUpTestCase(bot.endpoint);
     closers.push(bot.close, database.close);
@@ -506,7 +510,7 @@ describe('runAttack', () => {
       recorder: database.attackStore,
       model:
         typeof model === 'object'
-          ? (Object.assign({}, model, { url: bot.endpoint }) as AttackerModel)
+          ? (Object.assign({}, model, { url: bot.endpoint }) as AgentModel)
           : model,
     });
     return { running, saved: () => database.attackStore.findAttack(1) };
@@ -529,7 +533,7 @@ describe('runAttack', () => {
   test('starts no Attack with a model it cannot name', async () => {
     const { running, saved } = await modelNameSavedFor(() => 'local/some-model');
 
-    await expect(running).rejects.toThrow('Cannot tell the name of the Attacker model');
+    await expect(running).rejects.toThrow('Cannot tell the name of the model');
     expect(saved()).toBeNull();
   });
 

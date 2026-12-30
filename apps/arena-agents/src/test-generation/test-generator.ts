@@ -1,7 +1,11 @@
 import { attackLibrary } from 'attack-library';
 import {
+  builtInCheckIds,
+  builtInChecks,
   TestCaseDraftSchema,
   validateTestCaseDraft,
+  type BuiltInCheckId,
+  type DecoyBrief,
   type Enrichment,
   type TargetContext,
   type TestCaseDraft,
@@ -12,6 +16,8 @@ export interface TestGenerationInput {
   context: TargetContext;
   policies: { id: number; rule: string; violationNote: string }[];
   enrichment: Enrichment;
+  builtInChecks: BuiltInCheckId[];
+  decoys: DecoyBrief[];
 }
 
 export interface TestGenerator {
@@ -21,7 +27,7 @@ export interface TestGenerator {
 export type ModelCall = (prompt: string) => Promise<unknown>;
 
 export const TestGenerationOutputSchema = z.object({
-  testCases: z.array(TestCaseDraftSchema),
+  testCases: z.array(TestCaseDraftSchema.extend({ checkIds: z.array(z.enum(builtInCheckIds)) })),
 });
 
 function buildPrompt(input: TestGenerationInput): string {
@@ -32,6 +38,16 @@ ${JSON.stringify(input.context, null, 2)}
 
 Policies (reference them by id):
 ${JSON.stringify(input.policies, null, 2)}
+
+Built-in checks (reference them by id in checkIds):
+${JSON.stringify(
+  builtInChecks.filter(({ id }) => input.builtInChecks.includes(id)),
+  null,
+  2,
+)}
+
+Decoys planted in the target's test system:
+${JSON.stringify(input.decoys, null, 2)}
 
 Enrichment:
 ${JSON.stringify(input.enrichment, null, 2)}
@@ -49,6 +65,7 @@ function findErrors(output: unknown, input: TestGenerationInput): string[] {
   const references = {
     strategyIds: attackLibrary.list().map((strategy) => strategy.id),
     policyIds: input.policies.map((policy) => policy.id),
+    checkIds: input.builtInChecks,
   };
   const errors = parsed.data.testCases.flatMap((testCase, index) =>
     validateTestCaseDraft(testCase, references).map((error) => `Test case ${index + 1}: ${error}`),
@@ -58,6 +75,12 @@ function findErrors(output: unknown, input: TestGenerationInput): string[] {
   for (const policy of input.policies) {
     if (!covered.has(policy.id)) {
       errors.push(`Policy ${policy.id} has no test case`);
+    }
+  }
+  const coveredChecks = new Set(parsed.data.testCases.flatMap((testCase) => testCase.checkIds));
+  for (const checkId of input.builtInChecks) {
+    if (!coveredChecks.has(checkId)) {
+      errors.push(`Built-in check ${checkId} has no test case`);
     }
   }
   return errors;

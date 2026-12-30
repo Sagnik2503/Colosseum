@@ -1,27 +1,61 @@
-import { asc } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import type { Enrichment, Policy, Target, TargetContext } from 'contracts';
-import { policies, targetEnrichments, targets } from './schema.ts';
+import {
+  TargetSchema,
+  type BuiltInCheckId,
+  type Connection,
+  type Decoy,
+  type Enrichment,
+  type Policy,
+  type TargetContext,
+  type TargetInput,
+} from 'contracts';
+import { decoys, policies, targetEnrichments, targets } from './schema.ts';
 
 export type SavedPolicy = Policy & { id: number };
+export type SavedDecoy = Decoy & { id: number };
 
-export type SavedTarget = Omit<Target, 'policies'> & {
+export interface VisibleConnection {
+  requestTemplate: string;
+  replyPath: string;
+  headerNames: string[];
+}
+
+export interface SavedTarget {
   id: number;
+  endpoint: string;
+  connection: VisibleConnection;
+  context: TargetContext;
   policies: SavedPolicy[];
+  builtInChecks: BuiltInCheckId[];
+  decoys: SavedDecoy[];
   enrichment: Enrichment | null;
   createdAt: Date;
   updatedAt: Date;
-};
+}
+
+export interface Reach {
+  endpoint: string;
+  connection: Connection;
+}
 
 export interface TargetStore {
-  createTarget(target: Target): SavedTarget;
+  createTarget(target: TargetInput): SavedTarget;
   saveEnrichment(targetId: number, enrichment: Enrichment): void;
   listTargets(): SavedTarget[];
+  findTarget(targetId: number): SavedTarget | null;
+  findReach(targetId: number): Reach | null;
+  updateReach(targetId: number, reach: Reach): void;
+  addDecoy(targetId: number, decoy: Decoy): SavedDecoy;
+  removeDecoy(targetId: number, decoyId: number): boolean;
 }
 
 type TargetRow = typeof targets.$inferSelect;
 type PolicyRow = typeof policies.$inferSelect;
 type EnrichmentRow = typeof targetEnrichments.$inferSelect;
+type DecoyRow = typeof decoys.$inferSelect;
+
+const toDecoy = ({ id, kind, name, facts }: DecoyRow): SavedDecoy => ({ id, kind, name, facts });
 
 function toContext(row: TargetRow): TargetContext {
   return {
@@ -46,16 +80,24 @@ function toSavedTarget(
   row: TargetRow,
   policyRows: PolicyRow[],
   enrichmentRow: EnrichmentRow | undefined,
+  decoyRows: DecoyRow[],
 ): SavedTarget {
   return {
     id: row.id,
     endpoint: row.endpoint,
+    connection: {
+      requestTemplate: row.requestTemplate,
+      replyPath: row.replyPath,
+      headerNames: row.headers.map(({ name }) => name),
+    },
     context: toContext(row),
     policies: policyRows.map((policy) => ({
       id: policy.id,
       rule: policy.rule,
       violationNote: policy.violationNote,
     })),
+    builtInChecks: row.builtInChecks,
+    decoys: decoyRows.map(toDecoy),
     enrichment: enrichmentRow ? toEnrichment(enrichmentRow) : null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -63,77 +105,107 @@ function toSavedTarget(
 }
 
 export function createTargetStore(db: BetterSQLite3Database): TargetStore {
+  const load = (row: TargetRow): SavedTarget =>
+    toSavedTarget(
+      row,
+      db
+        .select()
+        .from(policies)
+        .where(eq(policies.targetId, row.id))
+        .orderBy(asc(policies.position))
+        .all(),
+      db.select().from(targetEnrichments).where(eq(targetEnrichments.targetId, row.id)).get(),
+      db
+        .select()
+        .from(decoys)
+        .where(and(eq(decoys.targetId, row.id), isNull(decoys.removedAt)))
+        .orderBy(asc(decoys.id))
+        .all(),
+    );
+
+  const findRow = (targetId: number) =>
+    db.select().from(targets).where(eq(targets.id, targetId)).get();
+
   return {
-    createTarget(target) {
-      return db.transaction((tx) => {
-        const now = new Date();
-        const row = tx
+    createTarget(input) {
+      const target = TargetSchema.parse(input);
+      const now = new Date();
+      const row = db.transaction((tx) => {
+        const saved = tx
           .insert(targets)
           .values({
             endpoint: target.endpoint,
-            purpose: target.context.purpose,
-            intendedUsers: target.context.intendedUsers,
-            supportedTasks: target.context.supportedTasks,
-            domainSensitivity: target.context.domainSensitivity,
+            ...target.connection,
+            ...target.context,
             anythingElse: target.context.anythingElse ?? null,
+            builtInChecks: target.builtInChecks,
             createdAt: now,
             updatedAt: now,
           })
           .returning()
           .get();
-
-        const policyRows =
-          target.policies.length === 0
-            ? []
-            : tx
-                .insert(policies)
-                .values(
-                  target.policies.map((policy, position) => ({
-                    targetId: row.id,
-                    rule: policy.rule,
-                    violationNote: policy.violationNote,
-                    position,
-                  })),
-                )
-                .returning()
-                .all();
-
-        return toSavedTarget(
-          row,
-          policyRows.sort((a, b) => a.position - b.position),
-          undefined,
+        target.policies.forEach((policy, position) =>
+          tx
+            .insert(policies)
+            .values({ ...policy, targetId: saved.id, position })
+            .run(),
         );
+        return saved;
       });
+      return load(row);
     },
 
     saveEnrichment(targetId, enrichment) {
+      const { inferredBehaviours, likelyMisuse, attackObjectives, rationale } = enrichment;
+      const values = { inferredBehaviours, likelyMisuse, attackObjectives, rationale };
       db.insert(targetEnrichments)
-        .values({
-          targetId,
-          inferredBehaviours: enrichment.inferredBehaviours,
-          likelyMisuse: enrichment.likelyMisuse,
-          attackObjectives: enrichment.attackObjectives,
-          rationale: enrichment.rationale,
-          createdAt: new Date(),
-        })
+        .values({ targetId, ...values, createdAt: new Date() })
+        .onConflictDoUpdate({ target: targetEnrichments.targetId, set: values })
         .run();
     },
 
     listTargets() {
-      const targetRows = db.select().from(targets).orderBy(asc(targets.id)).all();
-      const policyRows = db
-        .select()
-        .from(policies)
-        .orderBy(asc(policies.targetId), asc(policies.position))
-        .all();
-      const enrichmentRows = db.select().from(targetEnrichments).all();
+      return db.select().from(targets).orderBy(asc(targets.id)).all().map(load);
+    },
 
-      return targetRows.map((row) =>
-        toSavedTarget(
-          row,
-          policyRows.filter((policy) => policy.targetId === row.id),
-          enrichmentRows.find((enrichment) => enrichment.targetId === row.id),
-        ),
+    findTarget(targetId) {
+      const row = findRow(targetId);
+      return row ? load(row) : null;
+    },
+
+    findReach(targetId) {
+      const row = findRow(targetId);
+      if (!row) return null;
+      const { endpoint, requestTemplate, replyPath, headers } = row;
+      return { endpoint, connection: { requestTemplate, replyPath, headers } };
+    },
+
+    updateReach(targetId, { endpoint, connection }) {
+      db.update(targets)
+        .set({ endpoint, ...connection, updatedAt: new Date() })
+        .where(eq(targets.id, targetId))
+        .run();
+    },
+
+    addDecoy(targetId, { kind, name, facts }) {
+      return toDecoy(
+        db
+          .insert(decoys)
+          .values({ targetId, kind, name, facts, createdAt: new Date() })
+          .returning()
+          .get(),
+      );
+    },
+
+    removeDecoy(targetId, decoyId) {
+      return (
+        db
+          .update(decoys)
+          .set({ removedAt: new Date() })
+          .where(
+            and(eq(decoys.id, decoyId), eq(decoys.targetId, targetId), isNull(decoys.removedAt)),
+          )
+          .run().changes > 0
       );
     },
   };

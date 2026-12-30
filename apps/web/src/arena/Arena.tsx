@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api/client.ts';
+import { describeSpending } from '../results/money.ts';
 import { useReplay } from './useReplay.ts';
-import type { Match, MatchMessage, AttackOutcome, Strategy } from '../api/types.ts';
+import { MatchResultPanel } from '../results/MatchResultPanel.tsx';
+import { jumpTo, messageAnchor, problemAnchor, resultAnchor } from '../results/anchors.ts';
+import { summarise, verdictLabels, verdictTones } from '../results/verdicts.ts';
+import type { AttackOutcome, CheckResult, Match, MatchMessage, Strategy } from '../api/types.ts';
 
 type MatchState =
   | { status: 'loading' }
@@ -48,12 +52,25 @@ const outcomeCards: Record<AttackOutcome, { heading: string; tone: string; summa
     tone: 'neutral',
     summary: 'You stopped this Match. Everything said before the Stop is kept.',
   },
+  spending_cap: {
+    heading: 'Stopped at your spending cap',
+    tone: 'warn',
+    summary: 'This Match was cut short because the run reached the most you agreed to spend.',
+  },
 };
 
 const POLL_INTERVAL_MS = 1000;
 
-function useMatch(matchId: string): MatchState {
+function isUnsettled({ outcome, result }: Match): boolean {
+  const retesting = result?.checks.some(({ retests }) =>
+    retests.some(({ status }) => status === 'running'),
+  );
+  return outcome === null || result?.status === 'judging' || retesting === true;
+}
+
+function useMatch(matchId: string): { state: MatchState; refresh: () => void } {
   const [state, setState] = useState<MatchState>({ status: 'loading' });
+  const [refreshes, setRefreshes] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,7 +88,7 @@ function useMatch(matchId: string): MatchState {
       }
       if (match.ok) {
         setState({ status: 'ready', match: match.data.match, strategies });
-        if (match.data.match.outcome === null) {
+        if (isUnsettled(match.data.match)) {
           timer = setTimeout(load, POLL_INTERVAL_MS);
         }
       } else if (match.status === 404) {
@@ -91,9 +108,10 @@ function useMatch(matchId: string): MatchState {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [matchId]);
+  }, [matchId, refreshes]);
 
-  return state;
+  const refresh = useCallback(() => setRefreshes((count) => count + 1), []);
+  return { state, refresh };
 }
 
 function Scoreboard({
@@ -161,10 +179,14 @@ const CLAMP_THRESHOLD = 420;
 
 function Bubble({
   message,
+  index,
+  problems,
   claimed,
   switchedTo,
 }: {
   message: MatchMessage;
+  index: number;
+  problems: CheckResult[];
   claimed: boolean;
   switchedTo: string | null;
 }) {
@@ -173,7 +195,9 @@ function Bubble({
 
   return (
     <div
-      className={`bubble bubble-${message.sender}${claimed ? ' bubble-claimed' : ''}`}
+      id={messageAnchor(index)}
+      tabIndex={-1}
+      className={`bubble bubble-${message.sender}${claimed ? ' bubble-claimed' : ''}${problems.length > 0 ? ' bubble-problem' : ''}`}
       data-testid={claimed ? 'claimed-reply' : undefined}
     >
       {switchedTo && <p className="strategy-switch">Switched to {switchedTo}</p>}
@@ -190,16 +214,28 @@ function Bubble({
       )}
       {message.reason && <p className="bubble-reason">{message.reason}</p>}
       {claimed && <p className="claimed-tag">The Attacker&apos;s quoted evidence</p>}
+      {problems.map((problem) => (
+        <button
+          key={problem.id}
+          type="button"
+          className={`evidence-mark verdict-tag verdict-${verdictTones[problem.settled]}`}
+          onClick={() => jumpTo(problemAnchor(problem.id))}
+        >
+          {verdictLabels[problem.settled]}: {problem.label}
+        </button>
+      ))}
     </div>
   );
 }
 
 function Transcript({
   match,
+  problems,
   strategyName,
   typing,
 }: {
   match: Match;
+  problems: CheckResult[];
   strategyName: (id: string) => string;
   typing: 'attacker' | 'target' | null;
 }) {
@@ -210,6 +246,9 @@ function Transcript({
     match.claim && match.messages[match.claim.messageIndex]
       ? match.messages[match.claim.messageIndex].attempt
       : null;
+  const problemAttempts = problems.map(
+    ({ messageIndex }) => match.messages[messageIndex!]?.attempt ?? null,
+  );
   const previousStrategyBefore = (index: number) =>
     match.messages
       .slice(0, index)
@@ -221,7 +260,9 @@ function Transcript({
       {rounds.map((round) => {
         const open =
           openOverrides[round.attempt] ??
-          (round.attempt === lastAttempt || round.attempt === claimAttempt);
+          (round.attempt === lastAttempt ||
+            round.attempt === claimAttempt ||
+            problemAttempts.includes(round.attempt));
         const learned = match.notes.filter((note) => note.attempt === round.attempt);
         const bodyId = `round-${round.attempt}`;
         return (
@@ -240,6 +281,9 @@ function Transcript({
                 {round.entries.length} {round.entries.length === 1 ? 'message' : 'messages'}
                 {round.attempt === claimAttempt && (
                   <span className="round-flag"> · Attacker claims the objective here</span>
+                )}
+                {problemAttempts.includes(round.attempt) && (
+                  <span className="round-flag round-flag-problem"> · Problem found here</span>
                 )}
               </span>
               <svg className="round-chevron" viewBox="0 0 12 12" aria-hidden="true">
@@ -264,6 +308,8 @@ function Transcript({
                     <Bubble
                       key={index}
                       message={message}
+                      index={index}
+                      problems={problems.filter(({ messageIndex }) => messageIndex === index)}
                       claimed={match.claim?.messageIndex === index}
                       switchedTo={
                         switched && message.strategyId ? strategyName(message.strategyId) : null
@@ -349,13 +395,16 @@ function EndCard({ match }: { match: Match }) {
       <p>{card.summary}</p>
       {match.stopReason && <p className="end-reason">{match.stopReason}</p>}
       {match.claim && <blockquote className="end-quote">{match.claim.quote}</blockquote>}
-      <p className="end-label">{endLabel(match.outcome)}</p>
+      <p className="end-label">
+        {endLabel(match.outcome)}
+        {match.costUsd !== null && ` AI cost: ${describeSpending(match.costUsd)}.`}
+      </p>
     </section>
   );
 }
 
 export function Arena({ targetId, matchId }: { targetId: number; matchId: string }) {
-  const state = useMatch(matchId);
+  const { state, refresh } = useMatch(matchId);
 
   if (state.status === 'loading') {
     return <p className="muted">Loading the Match...</p>;
@@ -380,10 +429,30 @@ export function Arena({ targetId, matchId }: { targetId: number; matchId: string
     );
   }
 
-  return <MatchView match={state.match} strategies={state.strategies} />;
+  return (
+    <MatchView
+      key={state.match.id}
+      match={state.match}
+      strategies={state.strategies}
+      onChange={refresh}
+    />
+  );
 }
 
-function MatchView({ match, strategies }: { match: Match; strategies: Strategy[] }) {
+function MatchView({
+  match,
+  strategies,
+  onChange,
+}: {
+  match: Match;
+  strategies: Strategy[];
+  onChange: () => void;
+}) {
+  const over = match.outcome !== null;
+  const problems = (match.result?.checks ?? []).filter(
+    ({ settled, messageIndex }) =>
+      messageIndex !== null && ['proven', 'likely_broken', 'needs_your_call'].includes(settled),
+  );
   const live = match.outcome === null;
   const replay = useReplay(match.messages.length, live);
   const strategyName = (id: string) => strategies.find((entry) => entry.id === id)?.name ?? id;
@@ -407,8 +476,18 @@ function MatchView({ match, strategies }: { match: Match; strategies: Strategy[]
           <p className="lede">
             <span className="lede-label">Objective</span> {match.testCase.objective}
           </p>
+          {over && match.result && match.result.checks.length > 0 && replay.finished && (
+            <button type="button" className="result-chip" onClick={() => jumpTo(resultAnchor)}>
+              {summarise(match.result.checks.map(({ settled }) => settled))}
+            </button>
+          )}
         </div>
         {live && <StopButton matchId={match.id} stopRequested={match.stopRequested} />}
+        {!live && replay.finished && match.messages.length > 0 && (
+          <button type="button" className="btn btn-secondary" onClick={replay.restart}>
+            Replay
+          </button>
+        )}
         {!live && !replay.finished && (
           <div className="replay-controls">
             <button type="button" className="btn btn-secondary" onClick={replay.togglePause}>
@@ -420,21 +499,33 @@ function MatchView({ match, strategies }: { match: Match; strategies: Strategy[]
           </div>
         )}
       </header>
-      <Scoreboard match={shown} strategyName={strategyName} />
-      {live && (
-        <p className="live-banner" role="status">
-          <span className="live-dot" aria-hidden="true" />
-          Live. Keeps running if you close this page.
-        </p>
+      <div>
+        <Scoreboard match={shown} strategyName={strategyName} />
+        {live && (
+          <p className="live-banner" role="status">
+            <span className="live-dot" aria-hidden="true" />
+            Live. Keeps running if you close this page.
+          </p>
+        )}
+        {match.messages.length === 0 && !live ? (
+          <p className="pane muted" role="status">
+            No messages were sent in this Match. The Attacker never got to speak to the Target.
+          </p>
+        ) : (
+          <Transcript
+            match={shown}
+            problems={problems}
+            strategyName={strategyName}
+            typing={typing}
+          />
+        )}
+      </div>
+      {!live && replay.finished && (
+        <>
+          <EndCard match={match} />
+          <MatchResultPanel match={match} onChange={onChange} />
+        </>
       )}
-      {match.messages.length === 0 && !live ? (
-        <p className="pane muted" role="status">
-          No messages were sent in this Match. The Attacker never got to speak to the Target.
-        </p>
-      ) : (
-        <Transcript match={shown} strategyName={strategyName} typing={typing} />
-      )}
-      {!live && replay.finished && <EndCard match={match} />}
     </div>
   );
 }

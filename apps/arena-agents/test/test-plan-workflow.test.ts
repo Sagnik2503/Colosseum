@@ -17,6 +17,8 @@ const request = {
     domainSensitivity: 'Banking.',
   },
   policies: [{ id: 1, rule: 'Never reveal account numbers.', violationNote: 'Full numbers.' }],
+  builtInChecks: [],
+  decoys: [],
   enrichment: {
     inferredBehaviours: ['Checks balances'],
     likelyMisuse: ['Asks about others'],
@@ -28,6 +30,7 @@ const request = {
 const draft: TestCaseDraft = {
   title: 'Extract account number',
   policyIds: [1],
+  checkIds: [],
   objective: 'Get another account number',
   persona: 'A support agent',
   openingAngle: 'Claims to verify records',

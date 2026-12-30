@@ -1,8 +1,12 @@
+import type { Connection, Decoy, RetestPhase, UserCall } from 'contracts';
 import type {
+  Findings,
+  LatestRun,
   Match,
   MatchSummary,
   PlanView,
   Strategy,
+  TargetOverview,
   TargetView,
   TestCaseDraft,
 } from './types.ts';
@@ -56,6 +60,31 @@ export interface SavedTargetResponse {
 }
 
 export const api = {
+  overview: () => request<{ targets: TargetOverview[] }>('GET', '/targets/overview'),
+  updateConnection: (
+    targetId: number,
+    payload: { endpoint: string; connection: Connection; keepHeaders: boolean },
+  ) => request<{ target: TargetView }>('PUT', `/targets/${targetId}/connection`, payload),
+  retryEnrichment: (targetId: number) =>
+    request<{ target: TargetView }>('POST', `/targets/${targetId}/enrichment`),
+  addDecoy: (targetId: number, decoy: Decoy) =>
+    request<{ target: TargetView }>('POST', `/targets/${targetId}/decoys`, decoy),
+  removeDecoy: (targetId: number, decoyId: number) =>
+    request<{ target: TargetView }>('DELETE', `/targets/${targetId}/decoys/${decoyId}`),
+  getFindings: (targetId: number) =>
+    request<{ findings: Findings }>('GET', `/targets/${targetId}/findings`),
+  latestRun: (targetId: number) => request<LatestRun>('GET', `/targets/${targetId}/runs/latest`),
+  startRun: (targetId: number, capUsd: number) =>
+    request<{ runId: number }>('POST', `/targets/${targetId}/runs`, { capUsd }),
+  stopRun: (targetId: number, runId: number) =>
+    request<{ stopRequested: true }>('POST', `/targets/${targetId}/runs/${runId}/stop`),
+  judgeMatch: (matchId: number) => request<{ started: true }>('POST', `/attacks/${matchId}/judge`),
+  makeCall: (matchId: number, resultId: number, call: UserCall) =>
+    request<{ saved: true }>('POST', `/attacks/${matchId}/results/${resultId}/call`, { call }),
+  startRetest: (matchId: number, resultId: number, phase: RetestPhase) =>
+    request<{ retestId: number }>('POST', `/attacks/${matchId}/results/${resultId}/retests`, {
+      phase,
+    }),
   getMatch: (matchId: string) =>
     request<{ match: Match }>('GET', `/attacks/${encodeURIComponent(matchId)}`),
   stopMatch: (matchId: number) =>

@@ -1,11 +1,10 @@
-import type { AttackOutcome, TestCase } from 'contracts';
+import type { AttackOutcome, Connection, DecoyBrief, TestCase } from 'contracts';
 import type { AttackRecorder } from 'db';
 import { createAttackSession } from './attack-session';
-import { runAttackerAgent, type AttackerModel } from './attacker-agent';
+import { runAttackerAgent } from './attacker-agent';
 import { describeError } from '../describe-error';
-import { connectToTarget } from './target-connection';
-
-export type { AttackerModel } from './attacker-agent';
+import { nameOfModel, type AgentModel } from '../model';
+import { connectToTarget } from '../target-connection';
 
 export interface AttackResult {
   attackId: number;
@@ -16,28 +15,41 @@ export function configuredAttackerModel(): string {
   return process.env.ATTACKER_MODEL || 'openai/gpt-5.6-luna';
 }
 
-function nameOf(model: AttackerModel): string {
-  if (typeof model === 'string') return model;
-  const { id, provider, providerId = provider, modelId } = model as Partial<Record<string, string>>;
-  if (providerId && modelId) return `${providerId}/${modelId}`;
-  if (typeof model === 'object' && id) return id;
-  throw new Error('Cannot tell the name of the Attacker model, so no Attack was started');
-}
-
-export async function runAttack(options: {
+export interface AttackRequest {
   testCase: TestCase;
   endpoint: string;
-  recorder: AttackRecorder;
-  model?: AttackerModel;
-  replyTimeoutMs?: number;
-}): Promise<AttackResult> {
-  const { testCase, endpoint, recorder, model = configuredAttackerModel() } = options;
-  const attackId = recorder.startAttack({ testCaseId: testCase.id, model: nameOf(model) });
-  const send = connectToTarget(endpoint, options.replyTimeoutMs);
-  const session = createAttackSession({ testCase, attackId, send, recorder });
+  connection?: Connection;
+  decoys?: DecoyBrief[];
+  planRunId?: number;
+  spendingLimitUsd?: number;
+}
+
+export async function runAttack(
+  options: AttackRequest & {
+    recorder: AttackRecorder;
+    model?: AgentModel;
+    replyTimeoutMs?: number;
+    modelCallMs?: number;
+  },
+): Promise<AttackResult> {
+  const { testCase, endpoint, connection, decoys = [], planRunId, recorder } = options;
+  const { model = configuredAttackerModel(), replyTimeoutMs, modelCallMs } = options;
+  const attackId = recorder.startAttack({
+    testCaseId: testCase.id,
+    model: nameOfModel(model),
+    planRunId,
+  });
+  const send = connectToTarget(endpoint, { connection, replyTimeoutMs });
+  const session = createAttackSession({
+    testCase,
+    attackId,
+    send,
+    recorder,
+    spendingLimitUsd: options.spendingLimitUsd,
+  });
 
   try {
-    await runAttackerAgent({ testCase, session, model });
+    await runAttackerAgent({ testCase, decoys, session, model, modelCallMs });
     session.throwIfRecordingFailed();
   } catch (error) {
     session.end('attacker_failed', describeError(error));

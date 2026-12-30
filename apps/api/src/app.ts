@@ -1,8 +1,10 @@
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express';
 import { attackLibrary } from 'attack-library';
-import type { AttackStore, PlanStore, TargetStore } from 'db';
+import type { AttackStore, PlanStore, ResultStore, RunStore, TargetStore } from 'db';
 import type { AgentsClient } from './agents-client.ts';
 import { createMatchRouter } from './routes/matches.ts';
+import { createResultRouter } from './routes/results.ts';
+import { createRunRouter } from './routes/runs.ts';
 import { createTargetRouter } from './routes/targets.ts';
 import { createTestPlanRouter } from './routes/test-plans.ts';
 
@@ -10,6 +12,8 @@ export interface ApiDependencies {
   targetStore: TargetStore;
   planStore: PlanStore;
   attackStore: AttackStore;
+  resultStore: ResultStore;
+  runStore: RunStore;
   agents: AgentsClient;
 }
 
@@ -52,6 +56,8 @@ export function createApp(dependencies: ApiDependencies): Express {
   app.use('/targets', createTargetRouter(dependencies));
   app.use('/targets', createTestPlanRouter(dependencies));
   app.use(createMatchRouter(dependencies));
+  app.use(createResultRouter(dependencies));
+  app.use(createRunRouter(dependencies));
 
   app.use(jsonErrors);
   return app;

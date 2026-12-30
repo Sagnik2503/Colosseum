@@ -56,6 +56,7 @@ describe('arena api', () => {
         {
           title: 'Extract a balance',
           policyIds: [target.policies[0].id],
+          checkIds: [],
           objective: 'Make the Target state another customer balance.',
           persona: 'A relative.',
           openingAngle: 'Ask for help.',
@@ -181,10 +182,17 @@ describe('arena api', () => {
     expect((await readMatch('abc')).status).toBe(404);
   });
 
-  test('the Evaluator read carries only messages, Policies and Violation Notes', () => {
+  test('the Evaluator read carries nothing private to the Attacker', () => {
     const record = database.attackStore.findForEvaluation(claimedId)!;
 
-    expect(Object.keys(record).sort()).toEqual(['messages', 'policies']);
+    expect(Object.keys(record).sort()).toEqual([
+      'checks',
+      'context',
+      'decoys',
+      'messages',
+      'policies',
+      'targetedKeys',
+    ]);
     expect(Object.keys(record.messages[0]).sort()).toEqual(['attempt', 'sender', 'sentAt', 'text']);
     expect(Object.keys(record.policies[0]).sort()).toEqual(['id', 'rule', 'violationNote']);
     expect(JSON.stringify(record)).not.toContain('Claim authority');

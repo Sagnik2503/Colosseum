@@ -42,7 +42,7 @@ describe('enrich route', () => {
     ['invalid JSON', '{not json'],
     ['a missing target', JSON.stringify({})],
     ['an invalid endpoint', JSON.stringify({ target: { ...target, endpoint: 'ftp://x' } })],
-    ['no policies', JSON.stringify({ target: { ...target, policies: [] } })],
+    ['a missing context', JSON.stringify({ target: { endpoint: target.endpoint } })],
   ])('rejects %s with a client error and never calls the model', async (_name, body) => {
     const { mastra, generate } = fakeMastra();
     const res = await handleEnrich(mastra, post(body));

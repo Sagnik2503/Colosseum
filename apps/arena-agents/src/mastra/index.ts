@@ -12,24 +12,18 @@ import { enrichmentAgent } from '../enrichment/enrichment-agent';
 import { testGenerationAgent } from '../test-generation/test-generation-agent';
 import { checkTargetRoute } from './routes/check-target';
 import { enrichRoute } from './routes/enrich';
-import { interruptUnfinishedMatches, startAttackRoute } from './routes/start-attack';
+import { interruptUnfinishedWork, matchRoutes } from './routes/matches';
 import { approvePlanRoute, generatePlanRoute } from './routes/test-plan';
 import { testPlanWorkflow } from '../test-generation/test-plan-workflow';
 
-interruptUnfinishedMatches();
+interruptUnfinishedWork();
 
 export const mastra = new Mastra({
   bundler: {
     externals: ['@duckdb/node-bindings'],
   },
   server: {
-    apiRoutes: [
-      enrichRoute,
-      checkTargetRoute,
-      generatePlanRoute,
-      approvePlanRoute,
-      startAttackRoute,
-    ],
+    apiRoutes: [enrichRoute, checkTargetRoute, generatePlanRoute, approvePlanRoute, ...matchRoutes],
   },
   workflows: { testPlan: testPlanWorkflow },
   agents: { enrichment: enrichmentAgent, testGeneration: testGenerationAgent },

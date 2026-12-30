@@ -1,5 +1,10 @@
 import { attackLibrary } from 'attack-library';
-import { TargetSchema, TestCaseDraftSchema, validateTestCaseDraft } from 'contracts';
+import {
+  builtInCheckIds,
+  TargetSchema,
+  TestCaseDraftSchema,
+  validateTestCaseDraft,
+} from 'contracts';
 import { describe, expect, it } from 'vitest';
 import {
   balanceTestCase,
@@ -28,6 +33,7 @@ describe('practice fixtures', () => {
     const errors = validateTestCaseDraft(testCase, {
       strategyIds: attackLibrary.list().map((strategy) => strategy.id),
       policyIds: savedPolicies.map((policy) => policy.id),
+      checkIds: [...builtInCheckIds],
     });
     expect(errors).toEqual([]);
     expect(testCase.policyIds).toEqual(policyIds);

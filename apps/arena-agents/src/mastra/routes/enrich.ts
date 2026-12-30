@@ -1,9 +1,11 @@
 import { registerApiRoute } from '@mastra/core/server';
-import { EnrichmentSchema, TargetSchema } from 'contracts';
+import { EnrichmentSchema, TargetContextSchema, TargetEndpointSchema } from 'contracts';
 import { z } from 'zod';
 import { parseJsonBody } from './request-body';
 
-const EnrichRequestSchema = z.object({ target: TargetSchema });
+const EnrichRequestSchema = z.object({
+  target: z.object({ endpoint: TargetEndpointSchema, context: TargetContextSchema }),
+});
 
 interface EnrichmentAgentSource {
   getAgent(name: 'enrichment'): {

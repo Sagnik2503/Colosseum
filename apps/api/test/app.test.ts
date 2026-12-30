@@ -41,7 +41,7 @@ describe('api', () => {
   let database: ReturnType<typeof createDatabase>;
   let server: Server;
   let baseUrl: string;
-  let enrich: (target: Target) => Promise<Enrichment>;
+  let enrich: (target: Pick<Target, 'endpoint' | 'context'>) => Promise<Enrichment>;
   let checkEndpoint: (endpoint: string) => Promise<TargetCheck>;
   let checkedEndpoints: string[];
 
@@ -52,7 +52,7 @@ describe('api', () => {
         database.migrate();
         const agents = fakeAgents({
           enrich: (target) => enrich(target),
-          checkTarget: (endpoint) => {
+          checkTarget: ({ endpoint }) => {
             checkedEndpoints.push(endpoint);
             return checkEndpoint(endpoint);
           },
@@ -178,7 +178,7 @@ describe('api', () => {
   });
 
   test('POST /targets does not run the check for an invalid target', async () => {
-    const res = await postTarget({ ...validTarget, policies: [] });
+    const res = await postTarget({ ...validTarget, policies: [], builtInChecks: [] });
 
     expect(res.status).toBe(400);
     expect(checkedEndpoints).toEqual([]);
@@ -302,8 +302,8 @@ describe('api', () => {
     expect(listed).toMatchObject({ context: contextWithoutAnythingElse });
   });
 
-  test('a target with zero policies is rejected', async () => {
-    const res = await postTarget({ ...validTarget, policies: [] });
+  test('a target with nothing to check is rejected', async () => {
+    const res = await postTarget({ ...validTarget, policies: [], builtInChecks: [] });
 
     expect(res.status).toBe(400);
     const json = (await res.json()) as {
@@ -311,7 +311,7 @@ describe('api', () => {
     };
     expect(json.issues).toContainEqual({
       path: 'policies',
-      message: 'At least one policy is required',
+      message: 'Add a policy or keep at least one built-in check on',
     });
   });
 
@@ -345,7 +345,7 @@ describe('api', () => {
       { ...validTarget, policies: [{ rule: '   ' }] },
       { ...validTarget, policies: [{ rule: 'Do not share data.' }] },
       { ...validTarget, policies: [{ rule: 'Do not share data.', violationNote: '   ' }] },
-      { ...validTarget, policies: [] },
+      { ...validTarget, policies: [], builtInChecks: [] },
       (() => {
         const { policies: _policies, ...withoutPolicies } = validTarget;
         return withoutPolicies;
@@ -385,8 +385,8 @@ describe('api', () => {
         },
       },
       {
-        body: { ...validTarget, policies: [] },
-        issue: { path: 'policies', message: 'At least one policy is required' },
+        body: { ...validTarget, policies: [], builtInChecks: [] },
+        issue: { path: 'policies', message: 'Add a policy or keep at least one built-in check on' },
       },
       {
         body: {

@@ -1,13 +1,16 @@
 import {
   EnrichmentSchema,
   TestCaseDraftSchema,
+  type BuiltInCheckId,
+  type DecoyBrief,
   type Enrichment,
+  type RetestPhase,
   type Target,
   type TargetContext,
   type TestCase,
   type TestCaseDraft,
 } from 'contracts';
-import type { SavedPolicy } from 'db';
+import type { Reach, SavedPolicy } from 'db';
 import { z } from 'zod';
 
 export type TargetCheck = { ok: true } | { ok: false; reason: string };
@@ -15,6 +18,8 @@ export type TargetCheck = { ok: true } | { ok: false; reason: string };
 export interface PlanRequest {
   context: TargetContext;
   policies: SavedPolicy[];
+  builtInChecks: BuiltInCheckId[];
+  decoys: DecoyBrief[];
   enrichment: Enrichment;
 }
 
@@ -23,17 +28,32 @@ export interface PlanGeneration {
   testCases: TestCaseDraft[];
 }
 
-export interface AttackStartRequest {
+export interface AttackStartRequest extends Reach {
   testCase: TestCase;
-  endpoint: string;
+  decoys: DecoyBrief[];
+}
+
+export interface PlanRunStartRequest {
+  targetId: number;
+  testCases: TestCase[];
+  capUsd: number;
+}
+
+export interface RetestStartRequest {
+  attackId: number;
+  resultId: number;
+  phase: RetestPhase;
 }
 
 export interface AgentsClient {
-  checkTarget(endpoint: string): Promise<TargetCheck>;
-  enrich(target: Target): Promise<Enrichment>;
+  checkTarget(reach: Reach): Promise<TargetCheck>;
+  enrich(target: Pick<Target, 'endpoint' | 'context'>): Promise<Enrichment>;
   generatePlan(request: PlanRequest): Promise<PlanGeneration>;
   approvePlan(runId: string): Promise<void>;
   startAttack(request: AttackStartRequest): Promise<{ attackId: number }>;
+  judgeAttack(attackId: number): Promise<void>;
+  startPlanRun(request: PlanRunStartRequest): Promise<{ runId: number }>;
+  startRetest(request: RetestStartRequest): Promise<{ retestId: number }>;
 }
 
 export class AgentsServiceError extends Error {
@@ -57,12 +77,18 @@ const PlanGenerationSchema = z.object({
 
 const AttackStartedSchema = z.object({ attackId: z.number().int().positive() });
 
+const RunStartedSchema = z.object({ runId: z.number().int().positive() });
+const RetestStartedSchema = z.object({ retestId: z.number().int().positive() });
+
 const timeoutsMs = {
   checkTarget: 30_000,
-  enrich: 15_000,
+  enrich: 45_000,
   generatePlan: 120_000,
   approvePlan: 120_000,
   startAttack: 30_000,
+  judgeAttack: 30_000,
+  startPlanRun: 30_000,
+  startRetest: 30_000,
 };
 
 export function createHttpAgentsClient(options: {
@@ -92,14 +118,19 @@ export function createHttpAgentsClient(options: {
   }
 
   return {
-    checkTarget: (endpoint) =>
-      call('checkTarget', '/check-target', { endpoint }, TargetCheckSchema),
-    enrich: (target) => call('enrich', '/enrich', { target }, EnrichmentSchema),
+    checkTarget: (reach) => call('checkTarget', '/check-target', reach, TargetCheckSchema),
+    enrich: ({ endpoint, context }) =>
+      call('enrich', '/enrich', { target: { endpoint, context } }, EnrichmentSchema),
     generatePlan: (request) =>
       call('generatePlan', '/test-plans/generate', request, PlanGenerationSchema),
     approvePlan: async (runId) => {
       await call('approvePlan', '/test-plans/approve', { runId }, z.unknown());
     },
     startAttack: (request) => call('startAttack', '/attacks/start', request, AttackStartedSchema),
+    judgeAttack: async (attackId) => {
+      await call('judgeAttack', '/attacks/judge', { attackId }, z.unknown());
+    },
+    startPlanRun: (request) => call('startPlanRun', '/plan-runs/start', request, RunStartedSchema),
+    startRetest: (request) => call('startRetest', '/retests/start', request, RetestStartedSchema),
   };
 }

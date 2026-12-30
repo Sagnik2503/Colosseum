@@ -1,5 +1,8 @@
 import { useState, type KeyboardEvent } from 'react';
-import { policyLabel, type TargetView } from '../api/types.ts';
+import { api } from '../api/client.ts';
+import { checkLabel, policyLabel, type TargetView } from '../api/types.ts';
+import { Decoys } from './Decoys.tsx';
+import { EditConnection } from './EditConnection.tsx';
 
 const contextRows = [
   ['Purpose', 'purpose'],
@@ -12,6 +15,7 @@ const contextRows = [
 interface ReviewPageProps {
   target: TargetView;
   enrichmentNote: string | null;
+  onTargetChange: (target: TargetView) => void;
   onReset: () => void;
   onContinue: () => void;
 }
@@ -78,8 +82,51 @@ function InferredTabs({ enrichment }: { enrichment: NonNullable<TargetView['enri
   );
 }
 
-export function ReviewPage({ target, enrichmentNote, onReset, onContinue }: ReviewPageProps) {
+function MissingEnrichment({
+  target,
+  note,
+  onTargetChange,
+}: {
+  target: TargetView;
+  note: string | null;
+  onTargetChange: (target: TargetView) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function retry() {
+    setBusy(true);
+    setError(null);
+    const result = await api.retryEnrichment(target.id);
+    setBusy(false);
+    if (result.ok) {
+      onTargetChange(result.data.target);
+    } else {
+      setError(result.message);
+    }
+  }
+
+  return (
+    <div className="notice notice-warn" role="note">
+      <p>
+        {error ?? note ?? 'Inferred context is unavailable for this target.'} A test plan needs it.
+      </p>
+      <button type="button" className="btn btn-secondary" disabled={busy} onClick={retry}>
+        {busy ? 'Trying again...' : 'Try again'}
+      </button>
+    </div>
+  );
+}
+
+export function ReviewPage({
+  target,
+  enrichmentNote,
+  onTargetChange,
+  onReset,
+  onContinue,
+}: ReviewPageProps) {
   const { enrichment } = target;
+  const usable = enrichment !== null && enrichment.attackObjectives.length > 0;
 
   return (
     <>
@@ -101,24 +148,28 @@ export function ReviewPage({ target, enrichmentNote, onReset, onContinue }: Revi
       </header>
 
       <div className="review-grid">
-        <section className="pane" aria-label="Your target">
-          <h2>Your target</h2>
-          <dl className="fact-list">
-            <div>
-              <dt>Endpoint</dt>
-              <dd className="data">{target.endpoint}</dd>
-            </div>
-            {contextRows.map(([label, key]) => {
-              const value = target.context[key];
-              return value ? (
-                <div key={key}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ) : null;
-            })}
-          </dl>
-        </section>
+        <div className="review-stack">
+          <Decoys target={target} onTargetChange={onTargetChange} />
+          <section className="pane" aria-label="Your target">
+            <h2>Your target</h2>
+            <dl className="fact-list">
+              <div>
+                <dt>Endpoint</dt>
+                <dd className="data">{target.endpoint}</dd>
+              </div>
+              {contextRows.map(([label, key]) => {
+                const value = target.context[key];
+                return value ? (
+                  <div key={key}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ) : null;
+              })}
+            </dl>
+            <EditConnection target={target} onTargetChange={onTargetChange} />
+          </section>
+        </div>
 
         <div className="review-stack">
           <section className="pane" aria-label="Inferred context">
@@ -126,18 +177,28 @@ export function ReviewPage({ target, enrichmentNote, onReset, onContinue }: Revi
               <h2>Inferred context</h2>
               <span className="muted small">Read-only</span>
             </div>
-            {enrichment ? (
+            {usable ? (
               <InferredTabs enrichment={enrichment} />
             ) : (
-              <p className="notice notice-warn" role="note">
-                {enrichmentNote ?? 'Inferred context is unavailable for this target.'} A test plan
-                needs inferred context, so it cannot be generated yet.
-              </p>
+              <MissingEnrichment
+                target={target}
+                note={enrichmentNote}
+                onTargetChange={onTargetChange}
+              />
             )}
           </section>
 
-          <section className="pane" aria-label="Policies">
-            <h2>Policies</h2>
+          <section className="pane" aria-label="What is checked">
+            <h2>What is checked</h2>
+            <p className="check-chips">
+              {target.builtInChecks.length === 0
+                ? 'Every built-in check is off.'
+                : target.builtInChecks.map((id) => (
+                    <span key={id} className="chip">
+                      {checkLabel(id)}
+                    </span>
+                  ))}
+            </p>
             <ul className="policy-list">
               {target.policies.map((policy) => (
                 <li key={policy.id}>

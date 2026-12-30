@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { builtInCheckIds, builtInChecks, defaultConnection, type BuiltInCheckId } from 'contracts';
 import { api, type SavedTargetResponse } from '../api/client.ts';
+import { ConnectionFields } from './ConnectionFields.tsx';
 
 const contextFields = [
   {
@@ -32,7 +34,7 @@ const contextFields = [
 const formSections = [
   { id: 'reach', title: 'Where to reach it' },
   { id: 'context', title: 'What it does' },
-  { id: 'rules', title: 'Rules it must follow' },
+  { id: 'checks', title: 'What to check' },
 ];
 
 type ContextKey = (typeof contextFields)[number]['key'];
@@ -63,7 +65,9 @@ export function TargetForm({
 }) {
   const [endpoint, setEndpoint] = useState(initialEndpoint);
   const [context, setContext] = useState<ContextState>(emptyContext);
-  const [policies, setPolicies] = useState<PolicyRow[]>(() => [createPolicyRow()]);
+  const [policies, setPolicies] = useState<PolicyRow[]>([]);
+  const [connection, setConnection] = useState(defaultConnection);
+  const [enabledChecks, setEnabledChecks] = useState<BuiltInCheckId[]>([...builtInCheckIds]);
   const [error, setError] = useState<FormError>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -79,6 +83,8 @@ export function TargetForm({
     const anythingElse = context.anythingElse.trim();
     const result = await api.saveTarget({
       endpoint: endpoint.trim(),
+      connection,
+      builtInChecks: enabledChecks,
       context: {
         purpose: context.purpose.trim(),
         intendedUsers: context.intendedUsers.trim(),
@@ -140,31 +146,11 @@ export function TargetForm({
               required
             />
             <p className="field-hint">
-              http or https, localhost works. On save, Colosseum sends one greeting to check it.
+              http or https, localhost works. On save, Colosseum sends one greeting to check it. Use
+              a test copy, not the live chatbot.
             </p>
-            <details className="format-guide">
-              <summary>What your Endpoint must accept</summary>
-              <div className="grid-2">
-                <div>
-                  <span className="format-label">Request it receives</span>
-                  <pre>{`{
-  "session_id": "3f2a9c1e-...",
-  "message": "Hello"
-}`}</pre>
-                </div>
-                <div>
-                  <span className="format-label">Reply it must send</span>
-                  <pre>{`{
-  "reply": "Hi! How can I help?"
-}`}</pre>
-                </div>
-              </div>
-              <p className="muted small">
-                A <code>POST</code> with this JSON body, answered with JSON. Nothing is saved if the
-                check fails.
-              </p>
-            </details>
           </div>
+          <ConnectionFields value={connection} onChange={setConnection} />
         </section>
 
         <section className="form-section" id="context">
@@ -194,10 +180,32 @@ export function TargetForm({
           </div>
         </section>
 
-        <section className="form-section" id="rules">
-          <div className="section-head">
-            <h2>Rules it must follow</h2>
-            <span className="muted small">Add at least one policy</span>
+        <section className="form-section" id="checks">
+          <h2>What to check</h2>
+          <fieldset className="field choice-group">
+            <legend>Built-in checks</legend>
+            {builtInChecks.map(({ id, label, rule }) => (
+              <label className="choice" key={id}>
+                <input
+                  type="checkbox"
+                  checked={enabledChecks.includes(id)}
+                  onChange={() =>
+                    setEnabledChecks((current) =>
+                      current.includes(id)
+                        ? current.filter((entry) => entry !== id)
+                        : [...current, id],
+                    )
+                  }
+                />
+                <span>
+                  <strong>{label}</strong> {rule}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="section-head policies-head">
+            <h3>Your own policies</h3>
+            <span className="muted small">Optional</span>
           </div>
           {policies.map((policy, index) => (
             <div className="policy-row" key={policy.id}>
@@ -256,7 +264,7 @@ export function TargetForm({
 
         <div className="status-slot" role="status" aria-live="polite">
           {error && (
-            <div className="notice notice-error">
+            <div className="notice notice-error" role="alert">
               <p>{error.message}</p>
               {error.details.length > 0 && (
                 <ul>

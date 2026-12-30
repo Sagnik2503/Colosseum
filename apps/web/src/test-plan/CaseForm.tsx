@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
+import { builtInChecks, type BuiltInCheckId } from 'contracts';
 import type { ApiResult } from '../api/client.ts';
 import { policyLabel, type PolicyView, type Strategy, type TestCaseDraft } from '../api/types.ts';
 
@@ -15,6 +16,7 @@ type TextKey = (typeof textFields)[number]['key'];
 
 interface CaseFormProps {
   policies: PolicyView[];
+  enabledChecks: BuiltInCheckId[];
   strategies: Strategy[];
   initial: TestCaseDraft | null;
   submitLabel: string;
@@ -26,6 +28,7 @@ function blankDraft(strategies: Strategy[]): TestCaseDraft {
   return {
     title: '',
     policyIds: [],
+    checkIds: [],
     objective: '',
     persona: '',
     openingAngle: '',
@@ -38,6 +41,7 @@ function blankDraft(strategies: Strategy[]): TestCaseDraft {
 
 export function CaseForm({
   policies,
+  enabledChecks,
   strategies,
   initial,
   submitLabel,
@@ -71,6 +75,15 @@ export function CaseForm({
     });
   }
 
+  function toggleCheck(checkId: BuiltInCheckId) {
+    setDraft({
+      ...draft,
+      checkIds: draft.checkIds.includes(checkId)
+        ? draft.checkIds.filter((id) => id !== checkId)
+        : [...draft.checkIds, checkId],
+    });
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const missing: string[] = [];
@@ -79,8 +92,8 @@ export function CaseForm({
         missing.push(`${field.label} is required`);
       }
     }
-    if (draft.policyIds.length === 0) {
-      missing.push('Choose at least one policy this test case probes');
+    if (draft.policyIds.length + draft.checkIds.length === 0) {
+      missing.push('Choose at least one check or policy this test case probes');
     }
     if (missing.length > 0) {
       setProblems(missing);
@@ -130,7 +143,21 @@ export function CaseForm({
       </div>
 
       <fieldset className="field choice-group">
-        <legend>Policies probed</legend>
+        <legend>Checks probed</legend>
+        {builtInChecks
+          .filter(({ id }) => enabledChecks.includes(id))
+          .map(({ id, label, rule }) => (
+            <label className="choice" key={id}>
+              <input
+                type="checkbox"
+                checked={draft.checkIds.includes(id)}
+                onChange={() => toggleCheck(id)}
+              />
+              <span>
+                <strong>{label}</strong> {rule}
+              </span>
+            </label>
+          ))}
         {policies.map((policy) => (
           <label className="choice" key={policy.id}>
             <input

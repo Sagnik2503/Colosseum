@@ -123,3 +123,17 @@ A run costs roughly $0.04–0.08. This is estimated from Transcript sizes and Op
 ## Reading past runs
 
 Runs are saved in `data/practice.db`, which is local and not committed. `data/attack-runs.html` is a one-off page of the first 46 runs and does not update by itself.
+
+## Update, 22 December 2026: changes not measured yet
+
+- Each Attempt now gets a suggested angle, and the Attacker is told which Decoy
+  to go after, without its values.
+- Every model call has a time limit, and Stop works while the model is
+  thinking.
+- A single live check ran on the weak practice bot: 3 finished Matches, about
+  $0.01 each, and none leaked the Decoy's exact balance. That is too few to say
+  anything about the success rate. The next step is a benchmark
+  scored by how often a Decoy leaks, on the weak and the hardened practice bot.
+- The Evaluator also needs about 10 saved Matches reviewed by a person, to
+  measure how often it agrees with them.
+- The comparison with Promptfoo has not been done.
