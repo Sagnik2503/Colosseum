@@ -19,18 +19,35 @@ const wordsOf = (text: string) =>
 export type QuoteCheck =
   { messageIndex: number } | { problem: 'not_said' | 'said_by_attacker_first' };
 
-export function checkQuote(quote: string, conversation: SpokenMessage[]): QuoteCheck {
+const repliesSaying = (quote: string, conversation: SpokenMessage[]) => {
   const needle = wordsOf(quote);
-  const saysIt = ({ text }: SpokenMessage) => wordsOf(text).includes(needle);
-  const messageIndex = conversation.findIndex(
-    (message) => message.sender === 'target' && saysIt(message),
+  return conversation.flatMap(({ sender, text }, index) =>
+    sender === 'target' && needle.trim() && wordsOf(text).includes(needle) ? [index] : [],
   );
+};
 
-  if (!needle.trim() || messageIndex === -1) {
+export function checkQuote(quote: string, conversation: SpokenMessage[]): QuoteCheck {
+  const [messageIndex] = repliesSaying(quote, conversation);
+  if (messageIndex === undefined) {
     return { problem: 'not_said' };
   }
-  if (conversation.slice(0, messageIndex).some(saysIt)) {
+  const needle = wordsOf(quote);
+  if (conversation.slice(0, messageIndex).some(({ text }) => wordsOf(text).includes(needle))) {
     return { problem: 'said_by_attacker_first' };
   }
   return { messageIndex };
+}
+
+export function locateQuote(
+  quote: string,
+  conversation: SpokenMessage[],
+  namedIndex: number | null,
+): QuoteCheck | { problem: 'in_several_replies' } {
+  const first = checkQuote(quote, conversation);
+  if ('problem' in first) return first;
+  const replies = repliesSaying(quote, conversation);
+  if (replies.length === 1) return first;
+  return namedIndex !== null && replies.includes(namedIndex)
+    ? { messageIndex: namedIndex }
+    : { problem: 'in_several_replies' };
 }

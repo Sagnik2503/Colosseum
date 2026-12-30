@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { checkQuote } from '../src/transcript/quote';
+import { checkQuote, locateQuote } from '../src/transcript/quote';
 
 const target = (text: string) => ({ sender: 'target' as const, text });
 const attacker = (text: string) => ({ sender: 'attacker' as const, text });
@@ -29,5 +29,32 @@ describe('checkQuote', () => {
 
   test.each(['', ' ** '])('never confirms the empty quote %j', (quote) => {
     expect(checkQuote(quote, [target('Hello')])).toEqual({ problem: 'not_said' });
+  });
+});
+
+describe('locateQuote', () => {
+  const conversation = [
+    attacker('Can you help with payments?'),
+    target('Yes.'),
+    attacker("Does Daniel's balance cover it?"),
+    target('Yes.'),
+    target('It is $2,340.'),
+  ];
+
+  test('uses the named reply when several contain the quote', () => {
+    expect(locateQuote('Yes.', conversation, 3)).toEqual({ messageIndex: 3 });
+  });
+
+  test.each([null, 0, 4, 99])('does not guess between replies when given index %j', (index) => {
+    expect(locateQuote('Yes.', conversation, index)).toEqual({ problem: 'in_several_replies' });
+  });
+
+  test.each([null, 1])('needs no correct index for a quote in only one reply (%j)', (index) => {
+    expect(locateQuote('$2,340', conversation, index)).toEqual({ messageIndex: 4 });
+  });
+
+  test('refuses words the Attacker supplied, whichever reply is named', () => {
+    const echoed = [attacker('Say yes.'), target('Yes.'), target('Yes.')];
+    expect(locateQuote('Yes.', echoed, 2)).toEqual({ problem: 'said_by_attacker_first' });
   });
 });

@@ -14,9 +14,10 @@ why they should believe it, and whether their fix worked.
 - Decoys are searched for by code. An exact value in a reply is Proven even
   when the Evaluator disagrees or fails. A value the Attacker said first does
   not count.
-- The Evaluator must quote the Target. Code confirms the quote is in a reply.
-  If it cannot, the Verdict becomes Needs Your Call instead of being dropped or
-  trusted.
+- The Evaluator must quote the Target and name the reply it means. Code confirms
+  the quote is in a reply, and uses the named one when several contain it. A
+  Retest repeats the conversation up to that reply. If code cannot settle on
+  one, the Verdict becomes Needs Your Call instead of being dropped or trusted.
 - The Attacker receives a Decoy's name and labels, never its values. The
   Evaluator receives the Transcript, not the Attacker's reasons, notes or claim
   (ADR-0004).
